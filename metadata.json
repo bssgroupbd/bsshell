@@ -1,0 +1,6 @@
+{
+  "name": "BSSShell — Developer & Webhook Command Center",
+  "description": "Multi-project developer command center for webhook testing, live error triage, bug-fix prompts, gateway route generation, release gates, and Gemini Neon video analysis.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

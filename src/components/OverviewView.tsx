@@ -1,0 +1,418 @@
+import { useState } from 'react';
+import {
+  Activity,
+  Archive,
+  Copy,
+  FolderOpen,
+  GitBranch,
+  Pencil,
+  Plus,
+  RotateCcw,
+  Terminal,
+  Trash2,
+} from 'lucide-react';
+import type { ErrorItem, Project, RequestRecord } from '../types';
+import { sanitizeExternalUrl } from '../utils/bssLogic';
+import { copyToClipboard, fmtDateTime } from '../utils/formatters';
+import { buildProjectLatencySeries } from '../utils/webhookTests';
+import { LatencySparkline } from './LatencySparkline';
+import { Modal } from './Modal';
+
+interface OverviewViewProps {
+  projects: Project[];
+  activeProjectId: string;
+  errors: ErrorItem[];
+  requestHistory: RequestRecord[];
+  searchFilter: string;
+  onNewProject: () => void;
+  onEditProject: (project: Project) => void;
+  onOpenBackup: () => void;
+  onOpenTerminal: (projectId: string) => void;
+  onTestHealth: (project: Project) => void;
+  onDuplicateProject: (project: Project) => void;
+  onToggleArchive: (project: Project) => void;
+  onDeleteProject: (projectId: string) => void;
+  onToast: (message: string, type: 'success' | 'error' | 'warning' | 'info') => void;
+}
+
+export function OverviewView({
+  projects,
+  activeProjectId,
+  errors,
+  requestHistory,
+  searchFilter,
+  onNewProject,
+  onEditProject,
+  onOpenBackup,
+  onOpenTerminal,
+  onTestHealth,
+  onDuplicateProject,
+  onToggleArchive,
+  onDeleteProject,
+  onToast,
+}: OverviewViewProps) {
+  const [filter, setFilter] = useState<'active' | 'archived' | 'all'>('active');
+  const [pendingDelete, setPendingDelete] = useState<Project | null>(null);
+
+  const activeCount = projects.filter(p => !p.archived).length;
+  const archivedCount = projects.filter(p => p.archived).length;
+  const openErrors = errors.filter(e => e.status === 'open').length;
+  const latencySamples = requestHistory.filter(r => typeof r.latencyMs === 'number');
+  const avgLatency = latencySamples.length
+    ? Math.round(latencySamples.reduce((sum, r) => sum + r.latencyMs, 0) / latencySamples.length)
+    : 0;
+
+  const q = searchFilter.trim().toLowerCase();
+  const visibleProjects = projects.filter(p => {
+    if (filter === 'active' && p.archived) return false;
+    if (filter === 'archived' && !p.archived) return false;
+    if (q && !(p.name.toLowerCase().includes(q) || p.slug.toLowerCase().includes(q))) return false;
+    return true;
+  });
+
+  const handleCopy = async (url: string) => {
+    const ok = await copyToClipboard(url);
+    onToast(ok ? 'URL copied' : 'Copy failed', ok ? 'success' : 'error');
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Header Row */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-primary)]">
+            Projects hub
+          </h1>
+          <p className="text-sm text-[var(--text-secondary)] mt-0.5">
+            Multi-project routing, webhooks, and live diagnostics for{' '}
+            <code className="font-mono-tabular text-[13px] text-[var(--text-primary)]">api.bssgroupbd.com</code>
+          </p>
+        </div>
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={onOpenBackup}
+            className="btn-secondary rounded-lg px-3.5 py-2 text-xs sm:text-sm font-medium inline-flex items-center gap-1.5 whitespace-nowrap"
+          >
+            <Archive className="w-4 h-4" />
+            Backup JSON
+          </button>
+        </div>
+      </div>
+
+      {/* KPI Strip — Flat single-elevation hairline grid */}
+      <div className="surface-card rounded-xl grid grid-cols-2 lg:grid-cols-4 overflow-hidden">
+        <div className="p-4 sm:p-5 border-b border-r border-[var(--border-subtle)] lg:border-b-0">
+          <div className="text-xs font-medium text-[var(--text-muted)]">Active projects</div>
+          <div className="text-2xl font-bold text-[var(--text-primary)] mt-1 tabular-nums">{activeCount}</div>
+          <div className="text-xs text-[var(--text-secondary)] mt-1 tabular-nums">{archivedCount} archived</div>
+        </div>
+        <div className="p-4 sm:p-5 border-b lg:border-b-0 lg:border-r border-[var(--border-subtle)]">
+          <div className="text-xs font-medium text-[var(--text-muted)]">Open error groups</div>
+          <div
+            className="text-2xl font-bold mt-1 tabular-nums"
+            style={{ color: openErrors > 0 ? 'var(--danger)' : 'var(--success)' }}
+          >
+            {openErrors}
+          </div>
+          <div className="text-xs text-[var(--text-secondary)] mt-1 tabular-nums">{errors.length} total tracked</div>
+        </div>
+        <div className="p-4 sm:p-5 border-r border-[var(--border-subtle)]">
+          <div className="text-xs font-medium text-[var(--text-muted)]">Avg test latency</div>
+          <div className="text-2xl font-bold text-[var(--text-primary)] mt-1 tabular-nums">
+            {avgLatency}
+            <span className="text-sm font-medium text-[var(--text-muted)] ml-1">ms</span>
+          </div>
+          <div className="text-xs text-[var(--text-secondary)] mt-1 tabular-nums">
+            {requestHistory.length} logged requests
+          </div>
+        </div>
+        <div className="p-4 sm:p-5">
+          <div className="text-xs font-medium text-[var(--text-muted)]">Gateway domain</div>
+          <div className="text-sm sm:text-base font-mono-tabular font-semibold text-[var(--text-primary)] mt-2 truncate">
+            api.bssgroupbd.com
+          </div>
+          <div className="text-xs text-[var(--success)] mt-1">Multi-project router</div>
+        </div>
+      </div>
+
+      {/* Filter Bar */}
+      <div className="flex items-center justify-between gap-2 flex-wrap">
+        <div
+          className="inline-flex rounded-lg p-1 bg-[var(--bg-elevated)] border border-[var(--border-subtle)]"
+          role="group"
+          aria-label="Filter projects"
+        >
+          {(['active', 'archived', 'all'] as const).map(f => (
+            <button
+              key={f}
+              type="button"
+              onClick={() => setFilter(f)}
+              className={`px-3 py-1.5 rounded-md text-xs font-medium capitalize transition-colors whitespace-nowrap ${
+                filter === f
+                  ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              {f}
+            </button>
+          ))}
+        </div>
+        <span className="text-xs text-[var(--text-muted)] tabular-nums">
+          Showing {visibleProjects.length} project{visibleProjects.length === 1 ? '' : 's'}
+        </span>
+      </div>
+
+      {/* Project Cards Grid */}
+      {visibleProjects.length ? (
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 items-stretch">
+          {visibleProjects.map(p => {
+            const errCount = errors.filter(e => e.projectId === p.id && e.status === 'open').length;
+            const isSelected = p.id === activeProjectId;
+            const safeGithub = sanitizeExternalUrl(p.githubUrl);
+            const latencySummary = buildProjectLatencySeries(p.id, requestHistory);
+
+            return (
+              <article
+                key={p.id}
+                className={`surface-card rounded-xl p-5 flex flex-col gap-4 ${
+                  isSelected ? 'ring-1 ring-[var(--accent)]/40' : ''
+                }`}
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <h2 className="text-base sm:text-lg font-bold text-[var(--text-primary)] truncate">
+                      {p.name}
+                    </h2>
+                    <div className="flex items-center flex-wrap gap-x-2 gap-y-0.5 text-xs text-[var(--text-muted)] mt-1">
+                      <span className="font-mono-tabular text-[var(--text-secondary)]">{p.slug}</span>
+                      <span aria-hidden="true">·</span>
+                      <span
+                        className="font-medium"
+                        style={{
+                          color: p.archived
+                            ? 'var(--text-muted)'
+                            : p.env === 'prod'
+                              ? 'var(--success)'
+                              : 'var(--info)',
+                        }}
+                      >
+                        {p.archived ? 'Archived' : p.env}
+                      </span>
+                      {isSelected && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span className="font-medium text-[var(--accent-text)]">Active context</span>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-0.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => onDuplicateProject(p)}
+                      className="btn-ghost p-2 rounded-lg"
+                      aria-label={`Duplicate ${p.name}`}
+                      title="Duplicate project"
+                    >
+                      <Copy className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onToggleArchive(p)}
+                      className="btn-ghost p-2 rounded-lg"
+                      aria-label={p.archived ? `Restore ${p.name}` : `Archive ${p.name}`}
+                      title={p.archived ? 'Restore project' : 'Archive project'}
+                    >
+                      {p.archived ? <RotateCcw className="w-4 h-4" /> : <Archive className="w-4 h-4" />}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPendingDelete(p)}
+                      className="btn-ghost p-2 rounded-lg hover:text-[var(--danger)]"
+                      aria-label={`Delete ${p.name}`}
+                      title="Delete project"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Endpoints — clean hairline rows instead of nested cards */}
+                <div className="border-t border-b border-[var(--border-subtle)] divide-y divide-[var(--border-subtle)] text-xs">
+                  <div className="py-2.5 flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="text-[11px] font-medium text-[var(--text-muted)]">Gateway URL</div>
+                      <div className="font-mono-tabular text-[var(--text-primary)] truncate mt-0.5">
+                        {p.gatewayUrl}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleCopy(p.gatewayUrl)}
+                      className="btn-ghost p-1.5 rounded shrink-0"
+                      aria-label={`Copy gateway URL for ${p.name}`}
+                    >
+                      <Copy className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  {p.fallbackWorkerUrl && (
+                    <div className="py-2.5 flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="text-[11px] font-medium text-[var(--text-muted)]">Fallback worker</div>
+                        <div className="font-mono-tabular text-[var(--text-secondary)] truncate mt-0.5">
+                          {p.fallbackWorkerUrl}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleCopy(p.fallbackWorkerUrl)}
+                        className="btn-ghost p-1.5 rounded shrink-0"
+                        aria-label={`Copy fallback worker URL for ${p.name}`}
+                      >
+                        <Copy className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {/* Unboxed status metadata line */}
+                <div className="flex items-center justify-between gap-2 flex-wrap text-xs">
+                  <div className="flex items-center gap-2 flex-wrap tabular-nums">
+                    <span
+                      className="font-medium"
+                      style={{
+                        color: !p.lastStatus
+                          ? 'var(--text-muted)'
+                          : p.lastStatus >= 200 && p.lastStatus < 300
+                            ? 'var(--success)'
+                            : 'var(--warning)',
+                      }}
+                    >
+                      {p.lastStatus ? `HTTP ${p.lastStatus} · ${p.lastLatencyMs ?? '—'}ms` : 'No ping yet'}
+                    </span>
+                    <span className="text-[var(--text-muted)]" aria-hidden="true">
+                      /
+                    </span>
+                    <span
+                      className="font-medium"
+                      style={{ color: errCount > 0 ? 'var(--danger)' : 'var(--success)' }}
+                    >
+                      {errCount} open error{errCount === 1 ? '' : 's'}
+                    </span>
+                  </div>
+                  <span className="text-[var(--text-muted)] tabular-nums">
+                    Last ping {fmtDateTime(p.lastPingAt)}
+                  </span>
+                </div>
+
+                {/* Mini response-time latency & uptime sparkline */}
+                <LatencySparkline projectId={p.id} summary={latencySummary} />
+
+                {p.notes && (
+                  <p className="text-xs text-[var(--text-secondary)] leading-relaxed">{p.notes}</p>
+                )}
+
+                <div className="mt-auto pt-3 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2 flex-wrap">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <button
+                      type="button"
+                      onClick={() => onOpenTerminal(p.id)}
+                      className="btn-primary rounded-lg px-3 py-2 text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap"
+                    >
+                      <Terminal className="w-3.5 h-3.5" />
+                      Open terminal
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onTestHealth(p)}
+                      className="btn-secondary rounded-lg px-3 py-2 text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap"
+                    >
+                      <Activity className="w-3.5 h-3.5" />
+                      Test health
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onEditProject(p)}
+                      className="btn-secondary rounded-lg px-3 py-2 text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                      Edit
+                    </button>
+                  </div>
+                  {safeGithub ? (
+                    <a
+                      href={safeGithub}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="btn-ghost rounded-lg px-2.5 py-2 text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap"
+                    >
+                      <GitBranch className="w-3.5 h-3.5" />
+                      Repository
+                    </a>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => onEditProject(p)}
+                      className="btn-ghost rounded-lg px-2.5 py-2 text-xs text-[var(--text-muted)] inline-flex items-center gap-1.5 whitespace-nowrap"
+                    >
+                      <GitBranch className="w-3.5 h-3.5" />
+                      Link repo
+                    </button>
+                  )}
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="surface-card rounded-xl p-10 text-center space-y-3">
+          <FolderOpen className="w-8 h-8 text-[var(--text-muted)] mx-auto" />
+          <div className="font-semibold text-[var(--text-primary)]">No projects match this filter</div>
+          <p className="text-sm text-[var(--text-secondary)]">
+            Create a new project or switch the filter tab above.
+          </p>
+          <button
+            type="button"
+            onClick={onNewProject}
+            className="btn-primary rounded-lg px-4 py-2 text-xs font-medium inline-flex items-center gap-1.5"
+          >
+            <Plus className="w-4 h-4" />
+            Create project
+          </button>
+        </div>
+      )}
+
+      <Modal
+        open={Boolean(pendingDelete)}
+        onClose={() => setPendingDelete(null)}
+        title={pendingDelete ? `Delete "${pendingDelete.name}"?` : 'Delete project'}
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setPendingDelete(null)}
+              className="btn-secondary rounded-lg px-4 py-2 text-sm font-medium"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (pendingDelete) onDeleteProject(pendingDelete.id);
+                setPendingDelete(null);
+              }}
+              className="btn-danger rounded-lg px-4 py-2 text-sm font-semibold"
+            >
+              Delete project
+            </button>
+          </>
+        }
+      >
+        <p className="text-sm text-[var(--text-secondary)]">
+          This removes the project card from BSSShell. Export a JSON backup first if you want to keep its configuration.
+        </p>
+      </Modal>
+    </div>
+  );
+}

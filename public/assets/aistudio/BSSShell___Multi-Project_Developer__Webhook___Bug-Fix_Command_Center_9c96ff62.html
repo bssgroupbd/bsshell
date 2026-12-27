@@ -1,0 +1,3275 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BSSShell — Multi-Project Developer, Webhook &amp; Bug-Fix Command Center</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    :root {
+      --bg-canvas: #F8FAFC;
+      --bg-surface: #FFFFFF;
+      --bg-elevated: #F1F5F9;
+      --bg-inset: #E2E8F0;
+      --border-subtle: #E2E8F0;
+      --border-strong: #CBD5E1;
+      --text-primary: #0F172A;
+      --text-secondary: #475569;
+      --text-muted: #64748B;
+      --accent: #2563EB;
+      --accent-hover: #1D4ED8;
+      --accent-soft: #EFF6FF;
+      --accent-text: #1D4ED8;
+      --success: #059669;
+      --success-soft: #ECFDF5;
+      --warning: #D97706;
+      --warning-soft: #FFFBEB;
+      --danger: #DC2626;
+      --danger-soft: #FEF2F2;
+      --info: #0284C7;
+      --info-soft: #F0F9FF;
+      --term-bg: #0B1224;
+      --term-header: #060E22;
+      --term-border: #1E293B;
+      --term-text: #E2E8F0;
+      --term-muted: #94A3B8;
+      --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.06), 0 1px 3px rgba(15, 23, 42, 0.04);
+      --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
+    }
+
+    html.dark {
+      --bg-canvas: #060E22;
+      --bg-surface: #0B1224;
+      --bg-elevated: #111A33;
+      --bg-inset: #182342;
+      --border-subtle: #1B2848;
+      --border-strong: #2A3B66;
+      --text-primary: #F1F5F9;
+      --text-secondary: #94A3B8;
+      --text-muted: #64748B;
+      --accent: #3B82F6;
+      --accent-hover: #60A5FA;
+      --accent-soft: rgba(59, 130, 246, 0.14);
+      --accent-text: #60A5FA;
+      --success: #10B981;
+      --success-soft: rgba(16, 185, 129, 0.14);
+      --warning: #F59E0B;
+      --warning-soft: rgba(245, 158, 11, 0.14);
+      --danger: #F43F5E;
+      --danger-soft: rgba(244, 63, 94, 0.14);
+      --info: #38BDF8;
+      --info-soft: rgba(56, 189, 248, 0.14);
+      --term-bg: #040A18;
+      --term-header: #071024;
+      --term-border: #1B2848;
+      --term-text: #E2E8F0;
+      --term-muted: #64748B;
+      --shadow-card: 0 2px 8px rgba(0, 0, 0, 0.35);
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    .font-mono { font-family: var(--font-mono); }
+
+    .surface-card {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      box-shadow: var(--shadow-card);
+    }
+
+    .surface-elevated {
+      background-color: var(--bg-elevated);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .input-base {
+      background-color: var(--bg-elevated);
+      border: 1px solid var(--border-strong);
+      color: var(--text-primary);
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .input-base::placeholder { color: var(--text-muted); }
+    .input-base:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+
+    .btn-primary {
+      background-color: var(--accent);
+      color: #FFFFFF;
+      border: 1px solid transparent;
+      transition: background-color 0.15s ease, transform 0.08s ease;
+    }
+    .btn-primary:hover { background-color: var(--accent-hover); }
+    .btn-primary:active { transform: scale(0.99); }
+
+    .btn-secondary {
+      background-color: var(--bg-elevated);
+      color: var(--text-primary);
+      border: 1px solid var(--border-strong);
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+    .btn-secondary:hover {
+      background-color: var(--bg-inset);
+      border-color: var(--text-muted);
+    }
+
+    .btn-ghost {
+      color: var(--text-secondary);
+      background: transparent;
+      border: 1px solid transparent;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+    .btn-ghost:hover {
+      background-color: var(--bg-elevated);
+      color: var(--text-primary);
+    }
+
+    .btn-danger {
+      background-color: var(--danger-soft);
+      color: var(--danger);
+      border: 1px solid transparent;
+    }
+    .btn-danger:hover {
+      border-color: var(--danger);
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 0.625rem;
+      width: 100%;
+      padding: 0.6rem 0.75rem;
+      border-radius: 0.5rem;
+      font-size: 0.875rem;
+      font-weight: 500;
+      color: var(--text-secondary);
+      border: 1px solid transparent;
+      transition: all 0.15s ease;
+      text-align: left;
+      min-height: 40px;
+    }
+    .nav-item:hover {
+      background-color: var(--bg-elevated);
+      color: var(--text-primary);
+    }
+    .nav-item.active {
+      background-color: var(--accent-soft);
+      color: var(--accent-text);
+      border-color: rgba(59, 130, 246, 0.25);
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      padding: 0.18rem 0.55rem;
+      border-radius: 9999px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+      white-space: nowrap;
+    }
+    .badge-success { background: var(--success-soft); color: var(--success); }
+    .badge-warning { background: var(--warning-soft); color: var(--warning); }
+    .badge-danger { background: var(--danger-soft); color: var(--danger); }
+    .badge-info { background: var(--info-soft); color: var(--info); }
+    .badge-accent { background: var(--accent-soft); color: var(--accent-text); }
+    .badge-neutral { background: var(--bg-inset); color: var(--text-secondary); }
+
+    /* Terminal always keeps dark high-contrast palette */
+    .terminal-shell {
+      background-color: var(--term-bg);
+      border: 1px solid var(--term-border);
+      color: var(--term-text);
+      font-family: var(--font-mono);
+    }
+    .terminal-header {
+      background-color: var(--term-header);
+      border-bottom: 1px solid var(--term-border);
+    }
+    .term-input {
+      background: transparent;
+      color: #F8FAFC;
+      border: none;
+      outline: none;
+      font-family: var(--font-mono);
+      width: 100%;
+    }
+    .term-input:focus-visible { outline: none; }
+
+    /* Custom subtle scrollbars */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+
+    .text-primary-v { color: var(--text-primary); }
+    .text-secondary-v { color: var(--text-secondary); }
+    .text-muted-v { color: var(--text-muted); }
+    .border-subtle-v { border-color: var(--border-subtle); }
+    .border-strong-v { border-color: var(--border-strong); }
+    .bg-surface-v { background-color: var(--bg-surface); }
+    .bg-elevated-v { background-color: var(--bg-elevated); }
+    .bg-canvas-v { background-color: var(--bg-canvas); }
+
+    /* Modal backdrop */
+    .modal-backdrop {
+      background: rgba(2, 6, 23, 0.72);
+      backdrop-filter: blur(4px);
+    }
+
+    @media (max-width: 1023px) {
+      #sidebar {
+        position: fixed;
+        top: 0;
+        left: 0;
+        bottom: 0;
+        z-index: 50;
+        transform: translateX(-100%);
+        transition: transform 0.22s ease;
+      }
+      #sidebar.open {
+        transform: translateX(0);
+      }
+    }
+
+    .touch-target { min-height: 44px; min-width: 44px; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Mobile Sidebar Backdrop -->
+  <div id="sidebar-backdrop" class="fixed inset-0 bg-black/60 z-40 hidden lg:hidden" aria-hidden="true"></div>
+
+  <div class="flex flex-1 min-h-screen w-full overflow-x-hidden">
+    <!-- Sidebar Navigation -->
+    <aside id="sidebar" class="w-64 shrink-0 bg-surface-v border-r border-subtle-v flex flex-col select-none">
+      <div class="h-16 px-4 flex items-center justify-between border-b border-subtle-v">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-lg flex items-center justify-center shrink-0" style="background: linear-gradient(135deg, #2563EB, #06B6D4);">
+            <i data-lucide="terminal" class="w-5 h-5 text-white"></i>
+          </div>
+          <div class="min-w-0">
+            <div class="font-bold text-base tracking-tight leading-tight text-primary-v truncate">BSSShell</div>
+            <div class="text-[11px] font-mono text-muted-v truncate">api.bssgroupbd.com</div>
+          </div>
+        </div>
+        <button id="close-sidebar-btn" class="lg:hidden btn-ghost p-2 rounded-lg" aria-label="Close navigation menu">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="px-3 py-3 border-b border-subtle-v">
+        <div class="text-[10px] font-semibold uppercase tracking-wider text-muted-v px-2 mb-1.5">Active Pipeline</div>
+        <div class="flex items-center gap-1.5 text-[11px] text-secondary-v px-2 flex-wrap">
+          <span class="font-medium text-primary-v">AI Studio</span>
+          <i data-lucide="arrow-right" class="w-3 h-3 text-muted-v"></i>
+          <span class="font-medium text-primary-v">GitHub</span>
+          <i data-lucide="arrow-right" class="w-3 h-3 text-muted-v"></i>
+          <span class="font-medium text-primary-v">Vercel / CF</span>
+        </div>
+      </div>
+
+      <nav class="flex-1 overflow-y-auto p-3 space-y-1" aria-label="Main modules">
+        <button class="nav-item active" data-module="overview">
+          <i data-lucide="layout-grid" class="w-4 h-4 shrink-0"></i>
+          <span>Overview &amp; Projects</span>
+        </button>
+        <button class="nav-item" data-module="terminal">
+          <i data-lucide="square-terminal" class="w-4 h-4 shrink-0"></i>
+          <span>Cloud Shell Terminal</span>
+        </button>
+        <button class="nav-item" data-module="errors">
+          <i data-lucide="bug" class="w-4 h-4 shrink-0"></i>
+          <span class="flex-1">Live Error Inbox</span>
+          <span id="sidebar-error-count" class="badge badge-danger">0</span>
+        </button>
+        <button class="nav-item" data-module="advisor">
+          <i data-lucide="sparkles" class="w-4 h-4 shrink-0"></i>
+          <span>Code &amp; Bug Fix Advisor</span>
+        </button>
+        <button class="nav-item" data-module="uiux">
+          <i data-lucide="palette" class="w-4 h-4 shrink-0"></i>
+          <span>UI/UX &amp; Design Advisor</span>
+        </button>
+        <button class="nav-item" data-module="gateway">
+          <i data-lucide="network" class="w-4 h-4 shrink-0"></i>
+          <span>Gateway Generator</span>
+        </button>
+        <button class="nav-item" data-module="release">
+          <i data-lucide="shield-check" class="w-4 h-4 shrink-0"></i>
+          <span>Release Gate &amp; Rollback</span>
+        </button>
+        <button class="nav-item" data-module="history">
+          <i data-lucide="history" class="w-4 h-4 shrink-0"></i>
+          <span>Request History</span>
+        </button>
+      </nav>
+
+      <div class="p-3 border-t border-subtle-v space-y-2">
+        <button id="sidebar-security-btn" class="w-full text-left p-2.5 rounded-lg border text-[11px] leading-snug transition hover:opacity-90" style="background: var(--warning-soft); border-color: rgba(245,158,11,0.3); color: var(--warning);">
+          <div class="flex items-center gap-1.5 font-semibold mb-0.5">
+            <i data-lucide="shield-alert" class="w-3.5 h-3.5 shrink-0"></i>
+            <span>Security Reminder</span>
+          </div>
+          <span class="opacity-90">Keep live secrets in Cloudflare / Vercel Env Vars, not shared browsers.</span>
+        </button>
+        <div class="flex items-center justify-between px-1 text-[11px] text-muted-v">
+          <span class="font-mono">v2.4.0 local</span>
+          <button id="reset-demo-btn" class="hover:underline text-secondary-v" title="Reset demo workspace">Reset data</button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Column -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <!-- Topbar -->
+      <header class="h-16 px-3 sm:px-5 bg-surface-v border-b border-subtle-v flex items-center justify-between gap-2 sm:gap-3 sticky top-0 z-30">
+        <div class="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
+          <button id="open-sidebar-btn" class="lg:hidden btn-ghost p-2 rounded-lg shrink-0" aria-label="Open navigation menu">
+            <i data-lucide="menu" class="w-5 h-5"></i>
+          </button>
+
+          <!-- Global Project Switcher -->
+          <div class="relative flex items-center min-w-0 shrink-0">
+            <label for="global-project-switcher" class="sr-only">Active project</label>
+            <i data-lucide="layers" class="w-4 h-4 text-muted-v absolute left-2.5 pointer-events-none"></i>
+            <select id="global-project-switcher" class="input-base rounded-lg pl-8 pr-7 py-2 text-xs sm:text-sm font-medium max-w-[160px] sm:max-w-[220px] truncate" aria-label="Global Project Switcher"></select>
+          </div>
+
+          <!-- Global Search -->
+          <div class="relative hidden md:flex items-center flex-1 max-w-md">
+            <i data-lucide="search" class="w-4 h-4 text-muted-v absolute left-3 pointer-events-none"></i>
+            <input id="global-search" type="search" placeholder="Search projects, errors, logs, or jump to module..." class="input-base rounded-lg pl-9 pr-3 py-2 text-sm w-full" aria-label="Global search" />
+            <div id="search-results-dropdown" class="hidden absolute top-full left-0 right-0 mt-1.5 surface-card rounded-xl p-2 z-40 max-h-80 overflow-y-auto"></div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <button id="topbar-security-pill" class="hidden xl:inline-flex badge badge-warning py-1.5 px-2.5 cursor-pointer hover:opacity-90" title="Do not store real production secrets on shared/public computers — keep live secrets in Cloudflare/Vercel Environment Variables." aria-label="View security reminder">
+            <i data-lucide="lock" class="w-3.5 h-3.5"></i>
+            <span>No prod secrets on shared PCs</span>
+          </button>
+
+          <button id="theme-toggle-btn" class="btn-secondary rounded-lg p-2 flex items-center gap-1.5 text-xs font-medium" aria-label="Toggle light and dark theme" title="Toggle Light/Dark theme">
+            <i data-lucide="sun" class="w-4 h-4 hidden dark:block"></i>
+            <i data-lucide="moon" class="w-4 h-4 block dark:hidden"></i>
+            <span class="hidden sm:inline" id="theme-label">Light</span>
+          </button>
+
+          <button id="topbar-new-project-btn" class="btn-primary rounded-lg px-2.5 sm:px-3 py-2 text-xs sm:text-sm font-medium flex items-center gap-1.5" aria-label="Create new project">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            <span class="hidden sm:inline">New Project</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Main View Area -->
+      <main id="main-content" class="flex-1 p-3 sm:p-5 lg:p-6 max-w-[1440px] w-full mx-auto space-y-5 overflow-x-hidden">
+        <!-- Mobile Search -->
+        <div class="relative md:hidden">
+          <i data-lucide="search" class="w-4 h-4 text-muted-v absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+          <input id="mobile-search" type="search" placeholder="Search projects, errors, logs..." class="input-base rounded-lg pl-9 pr-3 py-2 text-sm w-full" aria-label="Mobile search" />
+        </div>
+
+        <!-- Module Container -->
+        <div id="module-view" class="space-y-5"></div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-[60] flex flex-col gap-2 max-w-sm w-[calc(100%-2rem)]" aria-live="polite"></div>
+
+  <!-- Modal Container -->
+  <div id="modal-root" class="fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-5 modal-backdrop" role="dialog" aria-modal="true">
+    <div id="modal-card" class="surface-card rounded-2xl w-full max-w-xl max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-subtle-v">
+        <h2 id="modal-title" class="text-base sm:text-lg font-semibold text-primary-v"></h2>
+        <button id="modal-close-btn" class="btn-ghost p-1.5 rounded-lg" aria-label="Close modal">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div id="modal-body" class="p-5 overflow-y-auto space-y-4"></div>
+      <div id="modal-footer" class="px-5 py-3.5 border-t border-subtle-v flex items-center justify-end gap-2 bg-elevated-v"></div>
+    </div>
+  </div>
+
+  <script>
+  (function () {
+    'use strict';
+
+    const STORAGE_KEY = 'bssshell_workspace_v1';
+    const GATEWAY_BASE = 'https://api.bssgroupbd.com';
+
+    // Default seeded state
+    function getDefaultState() {
+      return {
+        theme: 'dark',
+        activeModule: 'overview',
+        activeProjectId: 'proj_minmax',
+        projects: [
+          {
+            id: 'proj_minmax',
+            name: 'MinMax Family',
+            slug: 'minmax',
+            gatewayUrl: 'https://api.bssgroupbd.com/minmax/webhook',
+            fallbackWorkerUrl: 'https://putkimari.junayedsorkar.workers.dev',
+            erpTargetUrl: '',
+            verifyToken: 'minmax_verify_demo_2026',
+            webhookSecret: '',
+            githubUrl: '',
+            env: 'prod',
+            status: 'active',
+            archived: false,
+            lastPingAt: '2026-12-27T16:12:00Z',
+            lastLatencyMs: 142,
+            lastStatus: 200,
+            notes: 'Primary family & ERP webhook pipeline routed through api.bssgroupbd.com with Cloudflare fallback worker.'
+          },
+          {
+            id: 'proj_bss',
+            name: 'BSS Group Core',
+            slug: 'bss',
+            gatewayUrl: 'https://api.bssgroupbd.com/bss/webhook',
+            fallbackWorkerUrl: '',
+            erpTargetUrl: '',
+            verifyToken: 'bss_core_verify_demo',
+            webhookSecret: '',
+            githubUrl: '',
+            env: 'prod',
+            status: 'active',
+            archived: false,
+            lastPingAt: '2026-12-27T15:54:00Z',
+            lastLatencyMs: 98,
+            lastStatus: 200,
+            notes: 'Central BSS Group API hub, error collector, and webhook verification endpoint.'
+          }
+        ],
+        terminalLogs: [
+          { ts: new Date().toISOString(), level: 'system', text: 'BSSShell v2.4.0 initialized. Active gateway: https://api.bssgroupbd.com' },
+          { ts: new Date().toISOString(), level: 'info', text: 'Loaded 2 pre-seeded projects: MinMax Family (minmax), BSS Group Core (bss).' },
+          { ts: new Date().toISOString(), level: 'muted', text: 'Type "help" for available commands, use Tab for autocomplete, Up/Down for history.' }
+        ],
+        commandHistory: ['help', 'projects', 'status'],
+        errors: [
+          {
+            id: 'err_1',
+            projectId: 'proj_minmax',
+            severity: 'critical',
+            title: 'CORS preflight blocked on POST /minmax/webhook',
+            source: 'Cloudflare Worker',
+            stackHint: 'Cloudflare Worker',
+            issueType: 'CORS / Webhook Failure',
+            count: 7,
+            status: 'open',
+            lastSeen: '2026-12-27T16:08:00Z',
+            message: "Access to fetch at 'https://api.bssgroupbd.com/minmax/webhook' has been blocked by CORS policy: Response to preflight request doesn't pass access control check: No 'Access-Control-Allow-Origin' header.",
+            stack: `TypeError: Failed to fetch\n  at sendWebhook (webhookClient.js:42:18)\n  at handleSubmit (WebhookPanel.jsx:119:9)\nResponse status: 405 Method Not Allowed on OPTIONS /minmax/webhook`
+          },
+          {
+            id: 'err_2',
+            projectId: 'proj_minmax',
+            severity: 'error',
+            title: "TypeError: Cannot read properties of undefined (reading 'customer_id')",
+            source: 'React/Vite',
+            stackHint: 'React/Vite',
+            issueType: 'Runtime Bug',
+            count: 14,
+            status: 'open',
+            lastSeen: '2026-12-27T15:40:00Z',
+            message: "Cannot read properties of undefined (reading 'customer_id') when rendering order confirmation webhook payload.",
+            stack: `TypeError: Cannot read properties of undefined (reading 'customer_id')\n  at OrderSummary (src/components/OrderSummary.jsx:28:34)\n  at renderWithHooks (react-dom.development.js:16305:18)`
+          },
+          {
+            id: 'err_3',
+            projectId: 'proj_bss',
+            severity: 'warning',
+            title: '401 Unauthorized: x-webhook-secret mismatch',
+            source: 'Vercel API',
+            stackHint: 'Node/Express',
+            issueType: 'Auth / Login Bug',
+            count: 3,
+            status: 'open',
+            lastSeen: '2026-12-27T14:22:00Z',
+            message: 'Incoming POST /bss/webhook rejected with 401. Expected header x-webhook-secret to match env.BSS_WEBHOOK_SECRET.',
+            stack: `WebhookAuthError: Invalid x-webhook-secret signature\n  at verifySecret (api/webhook.js:19:11)\n  at handler (api/webhook.js:34:5)`
+          }
+        ],
+        requestHistory: [
+          {
+            id: 'req_1',
+            projectId: 'proj_minmax',
+            method: 'GET',
+            url: 'https://api.bssgroupbd.com/health',
+            status: 200,
+            mode: 'SIM',
+            latencyMs: 142,
+            ts: '2026-12-27T16:12:00Z',
+            headers: { 'Accept': 'application/json' },
+            payload: null,
+            response: '{\n  "ok": true,\n  "gateway": "api.bssgroupbd.com",\n  "projects": ["minmax", "bss"]\n}'
+          },
+          {
+            id: 'req_2',
+            projectId: 'proj_bss',
+            method: 'POST',
+            url: 'https://api.bssgroupbd.com/bss/webhook',
+            status: 200,
+            mode: 'SIM',
+            latencyMs: 98,
+            ts: '2026-12-27T15:54:00Z',
+            headers: { 'Content-Type': 'application/json', 'x-webhook-secret': '***' },
+            payload: '{\n  "event": "test.ping",\n  "project": "bss",\n  "source": "BSSShell"\n}',
+            response: '{\n  "ok": true,\n  "received": true,\n  "slug": "bss"\n}'
+          },
+          {
+            id: 'req_3',
+            projectId: 'proj_minmax',
+            method: 'POST',
+            url: 'https://api.bssgroupbd.com/minmax/webhook',
+            status: 401,
+            mode: 'SIM',
+            latencyMs: 215,
+            ts: '2026-12-27T14:50:00Z',
+            headers: { 'Content-Type': 'application/json' },
+            payload: '{\n  "event": "order.updated",\n  "order_id": "ORD-1024"\n}',
+            response: '{\n  "ok": false,\n  "error": "Missing or invalid x-webhook-secret header"\n}'
+          }
+        ],
+        uiChecklist: {
+          themeParity: true,
+          mobile360: true,
+          touchTargets: false,
+          cwvClsLcp: false,
+          typography: true,
+          a11yFocus: true,
+          contrastAA: false,
+          emptyStates: true
+        },
+        envChecked: {},
+        releaseGates: {
+          proj_minmax: {
+            checklist: {
+              themeParity: true,
+              mobile360: true,
+              authLogin: false,
+              corsVerified: false,
+              pagespeed: false,
+              errorsClean: false,
+              secretsInEnv: true
+            },
+            deploys: [
+              { id: 'dep_1', tag: 'v1.8.2', target: 'Cloudflare Worker', note: 'Added fallback routing & OPTIONS preflight headers', ts: '2026-12-26T18:10:00Z', rolledBack: false }
+            ],
+            rollbackNotes: 'Previous stable worker snapshot: v1.8.1 (revert via Cloudflare Dashboard → Workers → Deployments → Rollback).'
+          },
+          proj_bss: {
+            checklist: {
+              themeParity: true,
+              mobile360: true,
+              authLogin: true,
+              corsVerified: true,
+              pagespeed: true,
+              errorsClean: false,
+              secretsInEnv: true
+            },
+            deploys: [
+              { id: 'dep_2', tag: 'v2.0.0', target: 'Vercel', note: 'Multi-project webhook gateway schema update', ts: '2026-12-25T11:30:00Z', rolledBack: false }
+            ],
+            rollbackNotes: 'Revert Vercel production alias to deployment v1.9.4 if /bss/webhook latency exceeds 800ms.'
+          }
+        },
+        advisorDraft: {
+          issueType: 'CORS / Webhook Failure',
+          stack: 'Cloudflare Worker',
+          errorLog: '',
+          codeSnippet: '',
+          proxyUrl: 'https://api.bssgroupbd.com/ai/diagnose',
+          promptTarget: 'aistudio',
+          lastAnalysis: null
+        },
+        webhookBuilder: {
+          template: 'Test Event',
+          customHeadersEnabled: true,
+          customHeaders: [{ key: 'x-webhook-secret', value: '' }],
+          payload: JSON.stringify({ event: 'test.ping', source: 'BSSShell', project: 'minmax', timestamp: '2026-12-27T16:30:00Z' }, null, 2),
+          simulateMode: true,
+          useFallback: false
+        },
+        gatewayTab: 'worker',
+        contrast: { fg: '#F1F5F9', bg: '#0B1224' },
+        designPrompt: {
+          section: 'Dashboard KPI Grid',
+          aesthetic: 'Clean Developer SaaS',
+          stack: 'React + Tailwind',
+          dualTheme: true,
+          mobileFirst: true,
+          notes: ''
+        }
+      };
+    }
+
+    // Load / Save state safely
+    let state = loadState();
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return getDefaultState();
+        const parsed = JSON.parse(raw);
+        const def = getDefaultState();
+        return Object.assign({}, def, parsed, {
+          uiChecklist: Object.assign({}, def.uiChecklist, parsed.uiChecklist || {}),
+          advisorDraft: Object.assign({}, def.advisorDraft, parsed.advisorDraft || {}),
+          webhookBuilder: Object.assign({}, def.webhookBuilder, parsed.webhookBuilder || {}),
+          contrast: Object.assign({}, def.contrast, parsed.contrast || {}),
+          designPrompt: Object.assign({}, def.designPrompt, parsed.designPrompt || {}),
+          envChecked: parsed.envChecked || {},
+          releaseGates: parsed.releaseGates || def.releaseGates
+        });
+      } catch (e) {
+        return getDefaultState();
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        // Ignore storage quota errors in restricted frames
+      }
+    }
+
+    // Helpers
+    function escapeHtml(str) {
+      return String(str == null ? '' : str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function slugify(str) {
+      return String(str || '')
+        .toLowerCase()
+        .trim()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '') || 'project';
+    }
+
+    function uid(prefix) {
+      return prefix + '_' + Math.random().toString(36).slice(2, 9);
+    }
+
+    function fmtTime(iso) {
+      if (!iso) return 'Never';
+      try {
+        const d = new Date(iso);
+        return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      } catch (e) { return String(iso); }
+    }
+
+    function fmtDateTime(iso) {
+      if (!iso) return 'Never';
+      try {
+        const d = new Date(iso);
+        return d.toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+      } catch (e) { return String(iso); }
+    }
+
+    function getActiveProject() {
+      return state.projects.find(p => p.id === state.activeProjectId) || state.projects[0] || null;
+    }
+
+    function getProjectById(id) {
+      return state.projects.find(p => p.id === id) || null;
+    }
+
+    function getProjectBySlug(slug) {
+      return state.projects.find(p => p.slug.toLowerCase() === String(slug || '').toLowerCase()) || null;
+    }
+
+    function ensureReleaseGate(projectId) {
+      if (!state.releaseGates[projectId]) {
+        state.releaseGates[projectId] = {
+          checklist: {
+            themeParity: false,
+            mobile360: false,
+            authLogin: false,
+            corsVerified: false,
+            pagespeed: false,
+            errorsClean: false,
+            secretsInEnv: false
+          },
+          deploys: [],
+          rollbackNotes: ''
+        };
+      }
+      return state.releaseGates[projectId];
+    }
+
+    function copyText(text, label = 'Copied to clipboard') {
+      const done = () => showToast(label, 'success');
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
+      } else {
+        fallbackCopy(text, done);
+      }
+    }
+
+    function fallbackCopy(text, cb) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+      if (cb) cb();
+    }
+
+    function downloadFile(filename, content, mime = 'text/plain;charset=utf-8') {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 500);
+      showToast('Downloaded ' + filename, 'success');
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const colorMap = {
+        success: 'var(--success)',
+        error: 'var(--danger)',
+        warning: 'var(--warning)',
+        info: 'var(--accent)'
+      };
+      const iconMap = {
+        success: 'check-circle-2',
+        error: 'alert-circle',
+        warning: 'alert-triangle',
+        info: 'info'
+      };
+      el.className = 'surface-card rounded-xl px-3.5 py-2.5 flex items-center gap-2.5 text-sm shadow-lg transition-all';
+      el.style.borderLeft = `3px solid ${colorMap[type] || colorMap.info}`;
+      el.innerHTML = `<i data-lucide="${iconMap[type] || 'info'}" class="w-4 h-4 shrink-0" style="color:${colorMap[type] || colorMap.info}"></i><span class="flex-1 text-primary-v">${escapeHtml(message)}</span>`;
+      container.appendChild(el);
+      if (window.lucide) lucide.createIcons({ nodes: [el] });
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(6px)';
+        setTimeout(() => el.remove(), 220);
+      }, 3200);
+    }
+
+    // Modal helper
+    function openModal({ title, bodyHtml, footerHtml, maxWidth = 'max-w-xl', onMount }) {
+      const root = document.getElementById('modal-root');
+      const card = document.getElementById('modal-card');
+      card.className = `surface-card rounded-2xl w-full ${maxWidth} max-h-[90vh] flex flex-col overflow-hidden`;
+      document.getElementById('modal-title').textContent = title;
+      document.getElementById('modal-body').innerHTML = bodyHtml;
+      document.getElementById('modal-footer').innerHTML = footerHtml || '<button type="button" class="btn-secondary rounded-lg px-4 py-2 text-sm font-medium" data-close-modal>Close</button>';
+      root.classList.remove('hidden');
+      root.classList.add('flex');
+      if (window.lucide) lucide.createIcons({ nodes: [card] });
+      card.querySelectorAll('[data-close-modal]').forEach(btn => btn.addEventListener('click', closeModal));
+      if (onMount) onMount(card);
+    }
+
+    function closeModal() {
+      const root = document.getElementById('modal-root');
+      root.classList.add('hidden');
+      root.classList.remove('flex');
+    }
+
+    document.getElementById('modal-close-btn').addEventListener('click', closeModal);
+    document.getElementById('modal-root').addEventListener('click', e => {
+      if (e.target.id === 'modal-root') closeModal();
+    });
+
+    // Theme management
+    function applyTheme() {
+      const isDark = state.theme === 'dark';
+      document.documentElement.classList.toggle('dark', isDark);
+      const label = document.getElementById('theme-label');
+      if (label) label.textContent = isDark ? 'Light' : 'Dark';
+    }
+
+    document.getElementById('theme-toggle-btn').addEventListener('click', () => {
+      state.theme = state.theme === 'dark' ? 'light' : 'dark';
+      saveState();
+      applyTheme();
+      if (state.activeModule === 'uiux') renderModule();
+    });
+
+    // Sidebar mobile drawer
+    const sidebar = document.getElementById('sidebar');
+    const sidebarBackdrop = document.getElementById('sidebar-backdrop');
+    function openSidebar() {
+      sidebar.classList.add('open');
+      sidebarBackdrop.classList.remove('hidden');
+    }
+    function closeSidebar() {
+      sidebar.classList.remove('open');
+      sidebarBackdrop.classList.add('hidden');
+    }
+    document.getElementById('open-sidebar-btn').addEventListener('click', openSidebar);
+    document.getElementById('close-sidebar-btn').addEventListener('click', closeSidebar);
+    sidebarBackdrop.addEventListener('click', closeSidebar);
+
+    // Security modal
+    function showSecurityModal() {
+      openModal({
+        title: 'Security & Secret Hygiene Reminder',
+        bodyHtml: `
+          <div class="rounded-xl p-4 text-sm space-y-2" style="background: var(--warning-soft); border: 1px solid rgba(245,158,11,0.35); color: var(--text-primary);">
+            <div class="font-semibold flex items-center gap-2" style="color: var(--warning);">
+              <i data-lucide="shield-alert" class="w-4 h-4"></i>
+              Do not store real production secrets on shared/public computers
+            </div>
+            <p class="text-secondary-v">Keep live secrets in Cloudflare Workers or Vercel Environment Variables. Any values entered inside BSSShell stay strictly in your browser's <code class="font-mono">localStorage</code> and are never transmitted to any third party.</p>
+          </div>
+          <ul class="text-sm text-secondary-v space-y-2 list-disc pl-5">
+            <li>Use the <strong>Strip secrets</strong> option whenever exporting JSON workspace backups.</li>
+            <li>Never commit <code class="font-mono">.env</code> files or real tokens to GitHub repositories generated from Google AI Studio.</li>
+            <li>Use <code class="font-mono">env.&lt;SLUG&gt;_WEBHOOK_SECRET</code> and <code class="font-mono">env.&lt;SLUG&gt;_VERIFY_TOKEN</code> in the Gateway Generator templates.</li>
+          </ul>
+        `,
+        footerHtml: `<button type="button" class="btn-primary rounded-lg px-4 py-2 text-sm font-medium" data-close-modal>Understood</button>`
+      });
+    }
+    document.getElementById('sidebar-security-btn').addEventListener('click', showSecurityModal);
+    document.getElementById('topbar-security-pill').addEventListener('click', showSecurityModal);
+
+    // Reset demo data
+    document.getElementById('reset-demo-btn').addEventListener('click', () => {
+      openModal({
+        title: 'Reset Workspace Data?',
+        bodyHtml: `<p class="text-sm text-secondary-v">This will restore the default <strong>MinMax Family</strong> and <strong>BSS Group Core</strong> projects, sample errors, and clear custom logs in local storage.</p>`,
+        footerHtml: `
+          <button type="button" class="btn-secondary rounded-lg px-4 py-2 text-sm font-medium" data-close-modal>Cancel</button>
+          <button type="button" id="confirm-reset-btn" class="btn-danger rounded-lg px-4 py-2 text-sm font-semibold">Reset Workspace</button>
+        `,
+        onMount: card => {
+          card.querySelector('#confirm-reset-btn').addEventListener('click', () => {
+            state = getDefaultState();
+            saveState();
+            applyTheme();
+            syncHeader();
+            renderModule();
+            closeModal();
+            showToast('Workspace reset to default seed', 'success');
+          });
+        }
+      });
+    });
+
+    // Global Project Switcher & Sidebar Count
+    function syncHeader() {
+      const sel = document.getElementById('global-project-switcher');
+      const activeProjects = state.projects.filter(p => !p.archived);
+      const list = activeProjects.length ? activeProjects : state.projects;
+      sel.innerHTML = list.map(p =>
+        `<option value="${escapeHtml(p.id)}" ${p.id === state.activeProjectId ? 'selected' : ''}>${escapeHtml(p.name)} (${escapeHtml(p.slug)})</option>`
+      ).join('');
+      if (list.length && !list.some(p => p.id === state.activeProjectId)) {
+        state.activeProjectId = list[0].id;
+      }
+
+      const openErrCount = state.errors.filter(e => e.status === 'open').length;
+      const errBadge = document.getElementById('sidebar-error-count');
+      if (errBadge) {
+        errBadge.textContent = String(openErrCount);
+        errBadge.className = openErrCount > 0 ? 'badge badge-danger' : 'badge badge-success';
+      }
+
+      document.querySelectorAll('.nav-item').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.module === state.activeModule);
+      });
+    }
+
+    document.getElementById('global-project-switcher').addEventListener('change', e => {
+      state.activeProjectId = e.target.value;
+      const p = getActiveProject();
+      if (p) {
+        addTermLog('info', `Switched active context → ${p.name} (${p.slug})`);
+        try {
+          const parsed = JSON.parse(state.webhookBuilder.payload || '{}');
+          if (parsed && typeof parsed === 'object' && 'project' in parsed) {
+            parsed.project = p.slug;
+            state.webhookBuilder.payload = JSON.stringify(parsed, null, 2);
+          }
+        } catch (err) {}
+      }
+      saveState();
+      renderModule();
+    });
+
+    // Nav clicks
+    document.querySelectorAll('.nav-item').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.activeModule = btn.dataset.module;
+        saveState();
+        syncHeader();
+        renderModule();
+        closeSidebar();
+      });
+    });
+
+    document.getElementById('topbar-new-project-btn').addEventListener('click', () => openProjectModal(null));
+
+    // Global Search
+    function handleSearchQuery(q, showDropdown) {
+      const term = q.trim().toLowerCase();
+      const dd = document.getElementById('search-results-dropdown');
+      if (!term) {
+        if (dd) dd.classList.add('hidden');
+        return;
+      }
+      const results = [];
+      state.projects.forEach(p => {
+        if (p.name.toLowerCase().includes(term) || p.slug.toLowerCase().includes(term) || (p.gatewayUrl || '').toLowerCase().includes(term)) {
+          results.push({ type: 'Project', label: p.name, sub: p.gatewayUrl, action: () => { state.activeProjectId = p.id; state.activeModule = 'overview'; saveState(); syncHeader(); renderModule(); } });
+        }
+      });
+      state.errors.forEach(err => {
+        if (err.title.toLowerCase().includes(term) || err.message.toLowerCase().includes(term)) {
+          results.push({ type: 'Error', label: err.title, sub: err.severity.toUpperCase(), action: () => { state.activeProjectId = err.projectId; state.activeModule = 'errors'; saveState(); syncHeader(); renderModule(); } });
+        }
+      });
+      const modules = [
+        ['overview', 'Overview & Projects Hub'],
+        ['terminal', 'Cloud Shell Webhook Terminal'],
+        ['errors', 'Live Error Inbox'],
+        ['advisor', 'Code & Bug Fix Advisor'],
+        ['uiux', 'UI/UX & Design Advisor'],
+        ['gateway', 'Gateway Route Generator'],
+        ['release', 'Release Gate & Rollback Tracker'],
+        ['history', 'Request History & Monitoring']
+      ];
+      modules.forEach(([id, label]) => {
+        if (label.toLowerCase().includes(term) || id.includes(term)) {
+          results.push({ type: 'Module', label, sub: 'Jump to section', action: () => { state.activeModule = id; saveState(); syncHeader(); renderModule(); } });
+        }
+      });
+
+      if (showDropdown && dd) {
+        if (!results.length) {
+          dd.innerHTML = `<div class="p-3 text-xs text-muted-v">No matches for "${escapeHtml(q)}"</div>`;
+        } else {
+          dd.innerHTML = results.slice(0, 8).map((r, i) => `
+            <button type="button" data-sidx="${i}" class="w-full text-left px-3 py-2 rounded-lg hover:bg-elevated-v flex items-center justify-between gap-2 transition">
+              <div class="min-w-0">
+                <div class="text-sm font-medium text-primary-v truncate">${escapeHtml(r.label)}</div>
+                <div class="text-[11px] text-muted-v truncate">${escapeHtml(r.sub)}</div>
+              </div>
+              <span class="badge badge-neutral shrink-0">${escapeHtml(r.type)}</span>
+            </button>
+          `).join('');
+          dd.querySelectorAll('[data-sidx]').forEach(b => {
+            b.addEventListener('click', () => {
+              results[Number(b.dataset.sidx)].action();
+              dd.classList.add('hidden');
+              document.getElementById('global-search').value = '';
+            });
+          });
+        }
+        dd.classList.remove('hidden');
+      }
+    }
+
+    document.getElementById('global-search').addEventListener('input', e => handleSearchQuery(e.target.value, true));
+    document.getElementById('mobile-search').addEventListener('input', e => {
+      if (state.activeModule === 'overview' || state.activeModule === 'errors' || state.activeModule === 'history') {
+        searchFilterText = e.target.value.trim().toLowerCase();
+        renderModule();
+      }
+    });
+    document.addEventListener('click', e => {
+      const dd = document.getElementById('search-results-dropdown');
+      if (dd && !e.target.closest('#global-search') && !e.target.closest('#search-results-dropdown')) {
+        dd.classList.add('hidden');
+      }
+    });
+
+    // Terminal helpers
+    function addTermLog(level, text) {
+      state.terminalLogs.push({ ts: new Date().toISOString(), level, text });
+      if (state.terminalLogs.length > 250) state.terminalLogs = state.terminalLogs.slice(-250);
+    }
+
+    // Request execution engine (supports real public HTTPS fetch + Simulate mode + clear diagnostics)
+    async function executeRequest({ project, method, url, headers = {}, payload = null, simulate = false, label = '' }) {
+      const start = performance.now();
+      const ts = new Date().toISOString();
+      const cleanHeaders = Object.assign({}, headers);
+
+      addTermLog('cmd', `${method} ${url}${simulate ? ' [SIM]' : ' [LIVE]'}${label ? ' — ' + label : ''}`);
+      if (payload) {
+        addTermLog('muted', `Payload: ${payload.replace(/\s+/g, ' ').slice(0, 180)}${payload.length > 180 ? '…' : ''}`);
+      }
+
+      let status = 0;
+      let responseText = '';
+      let mode = simulate ? 'SIM' : 'LIVE';
+
+      if (simulate) {
+        await new Promise(r => setTimeout(r, 120 + Math.floor(Math.random() * 140)));
+        const latencyMs = Math.round(performance.now() - start);
+        if (url.includes('/health')) {
+          status = 200;
+          responseText = JSON.stringify({ ok: true, gateway: 'api.bssgroupbd.com', project: project?.slug || 'core', uptime: '99.98%', mode: 'simulated', timestamp: ts }, null, 2);
+        } else if (method === 'GET' && url.includes('hub.verify_token')) {
+          const parsedUrl = new URL(url);
+          const got = parsedUrl.searchParams.get('hub.verify_token');
+          const challenge = parsedUrl.searchParams.get('hub.challenge') || 'bss_challenge_ok';
+          const expected = project?.verifyToken || '';
+          if (expected && got === expected) {
+            status = 200;
+            responseText = challenge;
+          } else {
+            status = 403;
+            responseText = JSON.stringify({ ok: false, error: 'hub.verify_token mismatch', expectedHint: expected ? `Set token matching ${project.slug}` : 'No verify token configured on project' }, null, 2);
+          }
+        } else {
+          const hasSecret = Object.keys(cleanHeaders).some(k => k.toLowerCase() === 'x-webhook-secret' && cleanHeaders[k]);
+          if (project?.webhookSecret && !hasSecret) {
+            status = 401;
+            responseText = JSON.stringify({ ok: false, error: 'Missing x-webhook-secret header' }, null, 2);
+          } else if (project?.webhookSecret && cleanHeaders[Object.keys(cleanHeaders).find(k => k.toLowerCase() === 'x-webhook-secret')] !== project.webhookSecret) {
+            status = 401;
+            responseText = JSON.stringify({ ok: false, error: 'Invalid x-webhook-secret header' }, null, 2);
+          } else {
+            status = 200;
+            responseText = JSON.stringify({ ok: true, received: true, slug: project?.slug || 'core', forwardedTo: project?.erpTargetUrl ? 'env.TARGET_URL (configured)' : 'not configured (dry-run ok)', echoTimestamp: ts }, null, 2);
+          }
+        }
+
+        recordHistory({ project, method, url, status, mode, latencyMs, ts, headers: cleanHeaders, payload, response: responseText });
+        return { status, latencyMs, responseText, mode };
+      }
+
+      // Live HTTPS fetch
+      try {
+        const opts = { method, headers: cleanHeaders };
+        if (method !== 'GET' && method !== 'HEAD' && payload) {
+          opts.body = payload;
+          if (!Object.keys(opts.headers).some(k => k.toLowerCase() === 'content-type')) {
+            opts.headers['Content-Type'] = 'application/json';
+          }
+        }
+        const res = await fetch(url, opts);
+        status = res.status;
+        responseText = await res.text();
+        if (!responseText) responseText = `(Empty body — HTTP ${res.status} ${res.statusText})`;
+      } catch (err) {
+        status = 0;
+        responseText = `Network / CORS Diagnostic:\n${err.message || String(err)}\n\nPossible causes:\n- Server did not send Access-Control-Allow-Origin header\n- OPTIONS preflight returned non-2xx\n- Endpoint unreachable, DNS unresolved, or blocked by browser policy\n\nTip: Enable "Simulate" mode to test payloads locally, or deploy the generated worker.js with full CORS headers.`;
+      }
+
+      const latencyMs = Math.round(performance.now() - start);
+      recordHistory({ project, method, url, status, mode, latencyMs, ts, headers: cleanHeaders, payload, response: responseText });
+      return { status, latencyMs, responseText, mode };
+    }
+
+    function recordHistory({ project, method, url, status, mode, latencyMs, ts, headers, payload, response }) {
+      if (project) {
+        project.lastPingAt = ts;
+        project.lastLatencyMs = latencyMs;
+        project.lastStatus = status;
+      }
+      const maskedHeaders = {};
+      Object.entries(headers || {}).forEach(([k, v]) => {
+        maskedHeaders[k] = k.toLowerCase().includes('secret') || k.toLowerCase().includes('authorization') ? (v ? '••••••••' : '') : v;
+      });
+      state.requestHistory.unshift({
+        id: uid('req'),
+        projectId: project ? project.id : null,
+        method,
+        url,
+        status,
+        mode,
+        latencyMs,
+        ts,
+        headers: maskedHeaders,
+        payload,
+        response
+      });
+      if (state.requestHistory.length > 100) state.requestHistory = state.requestHistory.slice(0, 100);
+
+      if (status >= 200 && status < 300) {
+        addTermLog('success', `HTTP ${status} OK (${latencyMs}ms) [${mode}]`);
+      } else if (status === 401 || status === 403) {
+        addTermLog('warning', `HTTP ${status} Auth/Verify Rejected (${latencyMs}ms) — check Verify Token or x-webhook-secret`);
+      } else if (status >= 500) {
+        addTermLog('error', `HTTP ${status} Server Error (${latencyMs}ms) — check worker logs & TARGET_URL`);
+      } else if (status === 0) {
+        addTermLog('error', `NETWORK/CORS FAILURE (${latencyMs}ms) — check CORS headers & OPTIONS preflight`);
+      } else {
+        addTermLog('warning', `HTTP ${status} (${latencyMs}ms)`);
+      }
+      addTermLog('output', response.slice(0, 600) + (response.length > 600 ? '\n…(truncated; view full in Request History)' : ''));
+      saveState();
+    }
+
+    // Module state vars
+    let searchFilterText = '';
+    let overviewFilter = 'active';
+    let errorSeverityFilter = 'all';
+    let errorScopeFilter = 'all';
+    let errorStatusFilter = 'open';
+    let historyProjectFilter = 'all';
+    let historyStatusFilter = 'all';
+    let termHistIndex = -1;
+
+    // ---------------------------------------------------------
+    // Project Create / Edit Modal
+    // ---------------------------------------------------------
+    function openProjectModal(projectId) {
+      const existing = projectId ? getProjectById(projectId) : null;
+      const isEdit = !!existing;
+      const p = existing || {
+        name: '',
+        slug: '',
+        gatewayUrl: '',
+        fallbackWorkerUrl: '',
+        erpTargetUrl: '',
+        verifyToken: '',
+        webhookSecret: '',
+        githubUrl: '',
+        env: 'prod',
+        notes: ''
+      };
+
+      openModal({
+        title: isEdit ? `Edit Project — ${existing.name}` : 'Create New Project',
+        maxWidth: 'max-w-2xl',
+        bodyHtml: `
+          <form id="project-form" class="space-y-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div>
+                <label class="block text-xs font-medium text-secondary-v mb-1">Project Name *</label>
+                <input name="name" required value="${escapeHtml(p.name)}" placeholder="e.g. BSS Inventory" class="input-base rounded-lg px-3 py-2 text-sm w-full" />
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-secondary-v mb-1">Slug (route key) *</label>
+                <input name="slug" required value="${escapeHtml(p.slug)}" placeholder="e.g. inventory" class="input-base rounded-lg px-3 py-2 text-sm font-mono w-full" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+              <div class="sm:col-span-2">
+                <label class="block text-xs font-medium text-secondary-v mb-1">Gateway Webhook URL</label>
+                <input name="gatewayUrl" value="${escapeHtml(p.gatewayUrl)}" placeholder="https://api.bssgroupbd.com/<slug>/webhook" class="input-base rounded-lg px-3 py-2 text-sm font-mono w-full" />
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-secondary-v mb-1">Environment</label>
+                <select name="env" class="input-base rounded-lg px-3 py-2 text-sm w-full">
+                  <option value="prod" ${p.env === 'prod' ? 'selected' : ''}>prod</option>
+                  <option value="staging" ${p.env === 'staging' ? 'selected' : ''}>staging</option>
+                  <option value="dev" ${p.env === 'dev' ? 'selected' : ''}>dev</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div>
+                <label class="block text-xs font-medium text-secondary-v mb-1">Fallback Worker URL</label>
+                <input name="fallbackWorkerUrl" value="${escapeHtml(p.fallbackWorkerUrl)}" placeholder="https://your-worker.workers.dev" class="input-base rounded-lg px-3 py-2 text-sm font-mono w-full" />
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-secondary-v mb-1">ERP / Target Forwarding URL</label>
+                <input name="erpTargetUrl" value="${escapeHtml(p.erpTargetUrl)}" placeholder="https://erp.example.com/hook" class="input-base rounded-lg px-3 py-2 text-sm font-mono w-full" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div>
+                <label class="block text-xs font-medium text-secondary-v mb-1">Verify Token (local test only)</label>
+                <div class="relative">
+                  <input name="verifyToken" type="password" value="${escapeHtml(p.verifyToken)}" placeholder="hub.verify_token" class="input-base rounded-lg pl-3 pr-9 py-2 text-sm font-mono w-full" />
+                  <button type="button" data-toggle-pw="verifyToken" class="absolute right-2 top-1/2 -translate-y-1/2 text-muted-v hover:text-primary-v" aria-label="Show or hide verify token">
+                    <i data-lucide="eye" class="w-4 h-4"></i>
+                  </button>
+                </div>
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-secondary-v mb-1">Webhook Secret (local test only)</label>
+                <div class="relative">
+                  <input name="webhookSecret" type="password" value="${escapeHtml(p.webhookSecret)}" placeholder="x-webhook-secret" class="input-base rounded-lg pl-3 pr-9 py-2 text-sm font-mono w-full" />
+                  <button type="button" data-toggle-pw="webhookSecret" class="absolute right-2 top-1/2 -translate-y-1/2 text-muted-v hover:text-primary-v" aria-label="Show or hide webhook secret">
+                    <i data-lucide="eye" class="w-4 h-4"></i>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-medium text-secondary-v mb-1">GitHub Repo URL</label>
+              <input name="githubUrl" value="${escapeHtml(p.githubUrl)}" placeholder="https://github.com/org/repo" class="input-base rounded-lg px-3 py-2 text-sm font-mono w-full" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-medium text-secondary-v mb-1">Notes</label>
+              <textarea name="notes" rows="2" placeholder="Deployment notes, owner, or integration details..." class="input-base rounded-lg px-3 py-2 text-sm w-full">${escapeHtml(p.notes)}</textarea>
+            </div>
+          </form>
+        `,
+        footerHtml: `
+          <button type="button" class="btn-secondary rounded-lg px-4 py-2 text-sm font-medium" data-close-modal>Cancel</button>
+          <button type="button" id="save-project-btn" class="btn-primary rounded-lg px-4 py-2 text-sm font-medium">${isEdit ? 'Save Changes' : 'Create Project'}</button>
+        `,
+        onMount: card => {
+          const form = card.querySelector('#project-form');
+          const nameInp = form.querySelector('[name="name"]');
+          const slugInp = form.querySelector('[name="slug"]');
+          const gwInp = form.querySelector('[name="gatewayUrl"]');
+          let slugTouched = isEdit;
+          let gwTouched = isEdit && !!p.gatewayUrl;
+
+          slugInp.addEventListener('input', () => {
+            slugTouched = true;
+            if (!gwTouched) gwInp.value = slugInp.value.trim() ? `${GATEWAY_BASE}/${slugify(slugInp.value)}/webhook` : '';
+          });
+          gwInp.addEventListener('input', () => { gwTouched = true; });
+          nameInp.addEventListener('input', () => {
+            if (!slugTouched) {
+              const s = slugify(nameInp.value);
+              slugInp.value = nameInp.value.trim() ? s : '';
+              if (!gwTouched) gwInp.value = nameInp.value.trim() ? `${GATEWAY_BASE}/${s}/webhook` : '';
+            }
+          });
+
+          card.querySelectorAll('[data-toggle-pw]').forEach(btn => {
+            btn.addEventListener('click', () => {
+              const inp = form.querySelector(`[name="${btn.dataset.togglePw}"]`);
+              inp.type = inp.type === 'password' ? 'text' : 'password';
+            });
+          });
+
+          card.querySelector('#save-project-btn').addEventListener('click', () => {
+            const fd = new FormData(form);
+            const name = String(fd.get('name') || '').trim();
+            const slug = slugify(fd.get('slug') || name);
+            if (!name) { showToast('Project name is required', 'error'); return; }
+            const duplicate = state.projects.find(x => x.slug === slug && (!isEdit || x.id !== existing.id));
+            if (duplicate) { showToast(`Slug "${slug}" is already used`, 'error'); return; }
+
+            const data = {
+              name,
+              slug,
+              gatewayUrl: String(fd.get('gatewayUrl') || '').trim() || `${GATEWAY_BASE}/${slug}/webhook`,
+              fallbackWorkerUrl: String(fd.get('fallbackWorkerUrl') || '').trim(),
+              erpTargetUrl: String(fd.get('erpTargetUrl') || '').trim(),
+              verifyToken: String(fd.get('verifyToken') || '').trim(),
+              webhookSecret: String(fd.get('webhookSecret') || '').trim(),
+              githubUrl: String(fd.get('githubUrl') || '').trim(),
+              env: String(fd.get('env') || 'prod'),
+              notes: String(fd.get('notes') || '').trim()
+            };
+
+            if (isEdit) {
+              Object.assign(existing, data);
+              showToast(`Updated ${name}`, 'success');
+            } else {
+              const newProj = Object.assign({
+                id: uid('proj'),
+                status: 'active',
+                archived: false,
+                lastPingAt: null,
+                lastLatencyMs: null,
+                lastStatus: null
+              }, data);
+              state.projects.push(newProj);
+              state.activeProjectId = newProj.id;
+              addTermLog('info', `Added new project: ${name} (${slug}) → ${newProj.gatewayUrl}`);
+              showToast(`Created project ${name}`, 'success');
+            }
+            saveState();
+            syncHeader();
+            renderModule();
+            closeModal();
+          });
+        }
+      });
+    }
+
+    // Export / Import Backup Modal
+    function openBackupModal() {
+      openModal({
+        title: 'Export / Import Workspace Backup',
+        bodyHtml: `
+          <div class="space-y-4">
+            <div class="surface-elevated rounded-xl p-4 space-y-3">
+              <div class="font-semibold text-sm text-primary-v">Export JSON Backup</div>
+              <label class="flex items-center gap-2 text-sm text-secondary-v cursor-pointer">
+                <input type="checkbox" id="strip-secrets-cb" checked class="w-4 h-4 rounded accent-blue-600" />
+                <span>Strip secrets (Verify Token &amp; Webhook Secret) before export</span>
+              </label>
+              <button type="button" id="do-export-btn" class="btn-primary rounded-lg px-4 py-2 text-sm font-medium inline-flex items-center gap-2">
+                <i data-lucide="download" class="w-4 h-4"></i>
+                Download bssshell-backup.json
+              </button>
+            </div>
+            <div class="surface-elevated rounded-xl p-4 space-y-3">
+              <div class="font-semibold text-sm text-primary-v">Import JSON Backup</div>
+              <p class="text-xs text-muted-v">Upload a previously exported BSSShell JSON file or paste JSON below. Replaces current workspace.</p>
+              <input type="file" id="import-file-input" accept=".json,application/json" class="text-xs text-secondary-v block w-full" />
+              <textarea id="import-json-ta" rows="4" placeholder='{"projects": [...]}' class="input-base rounded-lg px-3 py-2 text-xs font-mono w-full"></textarea>
+              <button type="button" id="do-import-btn" class="btn-secondary rounded-lg px-4 py-2 text-sm font-medium inline-flex items-center gap-2">
+                <i data-lucide="upload" class="w-4 h-4"></i>
+                Restore Workspace
+              </button>
+            </div>
+          </div>
+        `,
+        onMount: card => {
+          card.querySelector('#do-export-btn').addEventListener('click', () => {
+            const strip = card.querySelector('#strip-secrets-cb').checked;
+            const clone = JSON.parse(JSON.stringify(state));
+            if (strip) {
+              clone.projects = clone.projects.map(p => Object.assign({}, p, { verifyToken: '', webhookSecret: '' }));
+              clone.webhookBuilder.customHeaders = [];
+            }
+            const suffix = strip ? 'sanitized' : 'full';
+            downloadFile(`bssshell-backup-${suffix}.json`, JSON.stringify(clone, null, 2), 'application/json');
+          });
+
+          card.querySelector('#import-file-input').addEventListener('change', e => {
+            const file = e.target.files?.[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = () => { card.querySelector('#import-json-ta').value = String(reader.result || ''); };
+            reader.readAsText(file);
+          });
+
+          card.querySelector('#do-import-btn').addEventListener('click', () => {
+            try {
+              const raw = card.querySelector('#import-json-ta').value.trim();
+              if (!raw) { showToast('Paste or select a JSON backup first', 'warning'); return; }
+              const parsed = JSON.parse(raw);
+              if (!Array.isArray(parsed.projects) || !parsed.projects.length) {
+                showToast('Invalid backup: missing projects array', 'error');
+                return;
+              }
+              state = Object.assign(getDefaultState(), parsed);
+              saveState();
+              applyTheme();
+              syncHeader();
+              renderModule();
+              closeModal();
+              showToast('Workspace restored from backup', 'success');
+            } catch (err) {
+              showToast('Invalid JSON format', 'error');
+            }
+          });
+        }
+      });
+    }
+
+    // ---------------------------------------------------------
+    // MODULE 1: Overview / Projects Hub
+    // ---------------------------------------------------------
+    function renderOverview(container) {
+      const activeCount = state.projects.filter(p => !p.archived).length;
+      const archivedCount = state.projects.filter(p => p.archived).length;
+      const openErrors = state.errors.filter(e => e.status === 'open').length;
+      const pings = state.requestHistory.filter(r => typeof r.latencyMs === 'number');
+      const avgLatency = pings.length ? Math.round(pings.reduce((s, r) => s + r.latencyMs, 0) / pings.length) : 0;
+
+      const list = state.projects.filter(p => {
+        if (overviewFilter === 'active' && p.archived) return false;
+        if (overviewFilter === 'archived' && !p.archived) return false;
+        if (searchFilterText && !(p.name.toLowerCase().includes(searchFilterText) || p.slug.toLowerCase().includes(searchFilterText))) return false;
+        return true;
+      });
+
+      container.innerHTML = `
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-primary-v">Projects Hub</h1>
+            <p class="text-sm text-secondary-v">Central command for <code class="font-mono text-xs px-1.5 py-0.5 rounded bg-elevated-v">api.bssgroupbd.com</code> webhooks, repos, and live diagnostics.</p>
+          </div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <button id="backup-btn" class="btn-secondary rounded-lg px-3 py-2 text-xs sm:text-sm font-medium inline-flex items-center gap-1.5">
+              <i data-lucide="archive" class="w-4 h-4"></i>
+              Backup JSON
+            </button>
+            <button id="hub-new-btn" class="btn-primary rounded-lg px-3 py-2 text-xs sm:text-sm font-medium inline-flex items-center gap-1.5">
+              <i data-lucide="plus" class="w-4 h-4"></i>
+              New Project
+            </button>
+          </div>
+        </div>
+
+        <!-- KPI Strip -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+          <div class="surface-card rounded-xl p-4">
+            <div class="text-xs text-muted-v font-medium">Active Projects</div>
+            <div class="text-2xl font-bold text-primary-v mt-1">${activeCount}</div>
+            <div class="text-[11px] text-secondary-v mt-1">${archivedCount} archived</div>
+          </div>
+          <div class="surface-card rounded-xl p-4">
+            <div class="text-xs text-muted-v font-medium">Open Error Groups</div>
+            <div class="text-2xl font-bold mt-1" style="color:${openErrors > 0 ? 'var(--danger)' : 'var(--success)'};">${openErrors}</div>
+            <div class="text-[11px] text-secondary-v mt-1">${state.errors.length} total tracked</div>
+          </div>
+          <div class="surface-card rounded-xl p-4">
+            <div class="text-xs text-muted-v font-medium">Avg Test Latency</div>
+            <div class="text-2xl font-bold text-primary-v mt-1">${avgLatency}<span class="text-sm font-medium text-muted-v ml-0.5">ms</span></div>
+            <div class="text-[11px] text-secondary-v mt-1">${state.requestHistory.length} logged requests</div>
+          </div>
+          <div class="surface-card rounded-xl p-4">
+            <div class="text-xs text-muted-v font-medium">Gateway Domain</div>
+            <div class="text-sm sm:text-base font-mono font-semibold text-primary-v mt-2 truncate">api.bssgroupbd.com</div>
+            <div class="text-[11px] mt-1 inline-flex items-center gap-1" style="color:var(--success);"><span class="w-2 h-2 rounded-full" style="background:var(--success);"></span>Multi-project router</div>
+          </div>
+        </div>
+
+        <!-- Filter Tabs -->
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <div class="inline-flex rounded-lg p-1 bg-elevated-v border border-subtle-v">
+            ${['active', 'archived', 'all'].map(f => `
+              <button data-ov-filter="${f}" class="px-3 py-1.5 rounded-md text-xs font-medium capitalize transition ${overviewFilter === f ? 'bg-surface-v text-primary-v shadow-sm' : 'text-secondary-v hover:text-primary-v'}">${f}</button>
+            `).join('')}
+          </div>
+          <span class="text-xs text-muted-v">Showing ${list.length} project${list.length === 1 ? '' : 's'}</span>
+        </div>
+
+        <!-- Project Cards -->
+        ${list.length ? `
+          <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
+            ${list.map(p => {
+              const errCount = state.errors.filter(e => e.projectId === p.id && e.status === 'open').length;
+              const isSelected = p.id === state.activeProjectId;
+              const statusBadge = p.archived
+                ? `<span class="badge badge-neutral">archived</span>`
+                : p.env === 'prod'
+                  ? `<span class="badge badge-success">${escapeHtml(p.env)}</span>`
+                  : `<span class="badge badge-info">${escapeHtml(p.env)}</span>`;
+              const pingBadge = p.lastStatus
+                ? `<span class="badge ${p.lastStatus >= 200 && p.lastStatus < 300 ? 'badge-success' : 'badge-warning'}">${p.lastStatus} · ${p.lastLatencyMs ?? '—'}ms</span>`
+                : `<span class="badge badge-neutral">No ping yet</span>`;
+              return `
+                <article class="surface-card rounded-2xl p-4 sm:p-5 flex flex-col gap-4 transition ${isSelected ? 'ring-1 ring-blue-500/40' : ''}">
+                  <div class="flex items-start justify-between gap-3">
+                    <div class="min-w-0">
+                      <div class="flex items-center gap-2 flex-wrap">
+                        <h2 class="text-base sm:text-lg font-bold text-primary-v truncate">${escapeHtml(p.name)}</h2>
+                        ${statusBadge}
+                        ${isSelected ? `<span class="badge badge-accent">Active</span>` : ''}
+                      </div>
+                      <div class="text-xs font-mono text-muted-v mt-0.5">slug: <span class="text-secondary-v">${escapeHtml(p.slug)}</span></div>
+                    </div>
+                    <div class="flex items-center gap-1 shrink-0">
+                      <button data-act="duplicate" data-id="${escapeHtml(p.id)}" class="btn-ghost p-2 rounded-lg" title="Duplicate project" aria-label="Duplicate ${escapeHtml(p.name)}">
+                        <i data-lucide="copy" class="w-4 h-4"></i>
+                      </button>
+                      <button data-act="archive" data-id="${escapeHtml(p.id)}" class="btn-ghost p-2 rounded-lg" title="${p.archived ? 'Restore project' : 'Archive project'}" aria-label="${p.archived ? 'Restore' : 'Archive'} ${escapeHtml(p.name)}">
+                        <i data-lucide="${p.archived ? 'rotate-ccw' : 'archive'}" class="w-4 h-4"></i>
+                      </button>
+                      <button data-act="delete" data-id="${escapeHtml(p.id)}" class="btn-ghost p-2 rounded-lg hover:text-rose-500" title="Delete project" aria-label="Delete ${escapeHtml(p.name)}">
+                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div class="space-y-2 text-xs">
+                    <div class="surface-elevated rounded-lg px-3 py-2 flex items-center justify-between gap-2">
+                      <div class="min-w-0">
+                        <div class="text-[10px] uppercase tracking-wider text-muted-v font-semibold">Gateway URL</div>
+                        <div class="font-mono text-primary-v truncate">${escapeHtml(p.gatewayUrl)}</div>
+                      </div>
+                      <button data-copy="${escapeHtml(p.gatewayUrl)}" class="btn-ghost p-1.5 rounded shrink-0" aria-label="Copy gateway URL"><i data-lucide="copy" class="w-3.5 h-3.5"></i></button>
+                    </div>
+                    ${p.fallbackWorkerUrl ? `
+                      <div class="surface-elevated rounded-lg px-3 py-2 flex items-center justify-between gap-2">
+                        <div class="min-w-0">
+                          <div class="text-[10px] uppercase tracking-wider text-muted-v font-semibold">Fallback Worker</div>
+                          <div class="font-mono text-secondary-v truncate">${escapeHtml(p.fallbackWorkerUrl)}</div>
+                        </div>
+                        <button data-copy="${escapeHtml(p.fallbackWorkerUrl)}" class="btn-ghost p-1.5 rounded shrink-0" aria-label="Copy fallback worker URL"><i data-lucide="copy" class="w-3.5 h-3.5"></i></button>
+                      </div>
+                    ` : ''}
+                  </div>
+
+                  <div class="flex items-center justify-between gap-2 flex-wrap text-xs">
+                    <div class="flex items-center gap-2 flex-wrap">
+                      ${pingBadge}
+                      <span class="badge ${errCount > 0 ? 'badge-danger' : 'badge-success'}">${errCount} open error${errCount === 1 ? '' : 's'}</span>
+                    </div>
+                    <span class="text-muted-v">Last ping: ${escapeHtml(fmtDateTime(p.lastPingAt))}</span>
+                  </div>
+
+                  ${p.notes ? `<p class="text-xs text-secondary-v leading-relaxed">${escapeHtml(p.notes)}</p>` : ''}
+
+                  <div class="pt-3 border-t border-subtle-v flex items-center justify-between gap-2 flex-wrap">
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <button data-act="terminal" data-id="${escapeHtml(p.id)}" class="btn-primary rounded-lg px-3 py-2 text-xs font-medium inline-flex items-center gap-1.5">
+                        <i data-lucide="terminal" class="w-3.5 h-3.5"></i>Open Terminal
+                      </button>
+                      <button data-act="health" data-id="${escapeHtml(p.id)}" class="btn-secondary rounded-lg px-3 py-2 text-xs font-medium inline-flex items-center gap-1.5">
+                        <i data-lucide="activity" class="w-3.5 h-3.5"></i>Test Health
+                      </button>
+                      <button data-act="edit" data-id="${escapeHtml(p.id)}" class="btn-secondary rounded-lg px-3 py-2 text-xs font-medium inline-flex items-center gap-1.5">
+                        <i data-lucide="pencil" class="w-3.5 h-3.5"></i>Edit
+                      </button>
+                    </div>
+                    ${p.githubUrl
+                      ? `<a href="${escapeHtml(p.githubUrl)}" target="_blank" rel="noopener noreferrer" class="btn-ghost rounded-lg px-2.5 py-2 text-xs font-medium inline-flex items-center gap-1.5"><i data-lucide="github" class="w-3.5 h-3.5"></i>Repo</a>`
+                      : `<button data-act="edit" data-id="${escapeHtml(p.id)}" class="btn-ghost rounded-lg px-2.5 py-2 text-xs text-muted-v inline-flex items-center gap-1.5"><i data-lucide="github" class="w-3.5 h-3.5"></i>Add Repo</button>`
+                    }
+                  </div>
+                </article>
+              `;
+            }).join('')}
+          </div>
+        ` : `
+          <div class="surface-card rounded-2xl p-8 text-center space-y-2">
+            <i data-lucide="folder-open" class="w-8 h-8 text-muted-v mx-auto"></i>
+            <div class="font-semibold text-primary-v">No projects match this filter</div>
+            <p class="text-sm text-secondary-v">Create a new project or switch the filter tab above.</p>
+          </div>
+        `}
+      `;
+
+      container.querySelector('#backup-btn').addEventListener('click', openBackupModal);
+      container.querySelector('#hub-new-btn').addEventListener('click', () => openProjectModal(null));
+      container.querySelectorAll('[data-ov-filter]').forEach(b => {
+        b.addEventListener('click', () => { overviewFilter = b.dataset.ovFilter; renderModule(); });
+      });
+      container.querySelectorAll('[data-copy]').forEach(b => {
+        b.addEventListener('click', () => copyText(b.dataset.copy, 'URL copied'));
+      });
+      container.querySelectorAll('[data-act]').forEach(b => {
+        b.addEventListener('click', async () => {
+          const id = b.dataset.id;
+          const act = b.dataset.act;
+          const proj = getProjectById(id);
+          if (!proj) return;
+          if (act === 'terminal') {
+            state.activeProjectId = id;
+            state.activeModule = 'terminal';
+            saveState();
+            syncHeader();
+            renderModule();
+          } else if (act === 'edit') {
+            openProjectModal(id);
+          } else if (act === 'health') {
+            state.activeProjectId = id;
+            showToast(`Testing health for ${proj.name}...`, 'info');
+            await executeRequest({
+              project: proj,
+              method: 'GET',
+              url: `${GATEWAY_BASE}/health`,
+              simulate: state.webhookBuilder.simulateMode,
+              label: 'Quick Health Check'
+            });
+            syncHeader();
+            renderModule();
+          } else if (act === 'duplicate') {
+            const copy = Object.assign({}, proj, {
+              id: uid('proj'),
+              name: proj.name + ' Copy',
+              slug: slugify(proj.slug + '-copy-' + Math.floor(Math.random() * 90 + 10)),
+              archived: false,
+              lastPingAt: null,
+              lastLatencyMs: null,
+              lastStatus: null
+            });
+            copy.gatewayUrl = `${GATEWAY_BASE}/${copy.slug}/webhook`;
+            state.projects.push(copy);
+            saveState();
+            syncHeader();
+            renderModule();
+            showToast(`Duplicated as ${copy.name}`, 'success');
+          } else if (act === 'archive') {
+            proj.archived = !proj.archived;
+            saveState();
+            syncHeader();
+            renderModule();
+            showToast(proj.archived ? `Archived ${proj.name}` : `Restored ${proj.name}`, 'info');
+          } else if (act === 'delete') {
+            if (state.projects.length <= 1) { showToast('Keep at least one project in the workspace', 'warning'); return; }
+            openModal({
+              title: `Delete "${proj.name}"?`,
+              bodyHtml: `<p class="text-sm text-secondary-v">This removes the project card from BSSShell. Export a backup first if you need to keep its settings.</p>`,
+              footerHtml: `
+                <button type="button" class="btn-secondary rounded-lg px-4 py-2 text-sm font-medium" data-close-modal>Cancel</button>
+                <button type="button" id="confirm-del-proj" class="btn-danger rounded-lg px-4 py-2 text-sm font-semibold">Delete Project</button>
+              `,
+              onMount: card => {
+                card.querySelector('#confirm-del-proj').addEventListener('click', () => {
+                  state.projects = state.projects.filter(x => x.id !== id);
+                  if (state.activeProjectId === id) state.activeProjectId = state.projects[0]?.id;
+                  saveState();
+                  syncHeader();
+                  renderModule();
+                  closeModal();
+                  showToast(`Deleted ${proj.name}`, 'info');
+                });
+              }
+            });
+          }
+        });
+      });
+    }
+
+    // ---------------------------------------------------------
+    // MODULE 2: Cloud Shell Webhook & API Terminal
+    // ---------------------------------------------------------
+    const WEBHOOK_TEMPLATES = {
+      'Test Event': slug => ({ event: 'test.ping', source: 'BSSShell', project: slug, timestamp: new Date().toISOString() }),
+      'Lead Created': slug => ({ event: 'lead.created', project: slug, data: { name: 'Amina Rahman', phone: '+8801700000000', channel: 'web_form' } }),
+      'Order Updated': slug => ({ event: 'order.updated', project: slug, data: { order_id: 'ORD-2026-408', status: 'confirmed', total_bdt: 4850 } }),
+      'WhatsApp Verify': slug => ({ object: 'whatsapp_business_account', project: slug, entry: [{ id: '1049281', changes: [{ field: 'messages', value: { messaging_product: 'whatsapp' } }] }] }),
+      'Mobile Crash': slug => ({ event: 'mobile.crash', project: slug, severity: 'critical', platform: 'flutter', version: '2.1.0', error: 'Null check operator used on a null value' })
+    };
+
+    const TERMINAL_COMMANDS = ['help', 'clear', 'projects', 'use', 'status', 'health', 'verify', 'send', 'env', 'curl', 'export-logs'];
+
+    function renderTerminal(container) {
+      const p = getActiveProject();
+      const wb = state.webhookBuilder;
+      let jsonValid = true;
+      let jsonError = '';
+      try { JSON.parse(wb.payload || '{}'); } catch (e) { jsonValid = false; jsonError = e.message; }
+
+      const levelColor = {
+        cmd: '#38BDF8',
+        success: '#34D399',
+        warning: '#FBBF24',
+        error: '#FB7185',
+        info: '#A5B4FC',
+        system: '#22D3EE',
+        muted: '#64748B',
+        output: '#E2E8F0'
+      };
+
+      const targetUrl = (wb.useFallback && p?.fallbackWorkerUrl) ? p.fallbackWorkerUrl : (p?.gatewayUrl || `${GATEWAY_BASE}/${p?.slug || 'core'}/webhook`);
+
+      container.innerHTML = `
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-primary-v">Cloud Shell Terminal &amp; Webhook Builder</h1>
+            <p class="text-sm text-secondary-v">Target: <code class="font-mono text-xs px-1.5 py-0.5 rounded bg-elevated-v">${escapeHtml(targetUrl)}</code></p>
+          </div>
+          <label class="inline-flex items-center gap-2 surface-card rounded-lg px-3 py-2 text-xs font-medium cursor-pointer shrink-0">
+            <input type="checkbox" id="simulate-mode-toggle" ${wb.simulateMode ? 'checked' : ''} class="w-4 h-4 accent-blue-600" />
+            <span>Simulate (Dry-Run)</span>
+          </label>
+        </div>
+
+        <div class="grid grid-cols-1 xl:grid-cols-12 gap-4">
+          <!-- Left: Interactive Terminal -->
+          <section class="xl:col-span-7 terminal-shell rounded-2xl flex flex-col overflow-hidden min-h-[460px] lg:h-[600px]">
+            <div class="terminal-header px-4 py-2.5 flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <div class="flex gap-1.5">
+                  <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
+                  <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+                  <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+                </div>
+                <span class="text-xs font-mono text-slate-300 ml-2">bss@shell:${escapeHtml(p?.slug || 'core')}</span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button id="term-export-btn" class="text-[11px] px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 transition">export-logs</button>
+                <button id="term-clear-btn" class="text-[11px] px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 transition">clear</button>
+              </div>
+            </div>
+
+            <div id="term-output" class="flex-1 overflow-y-auto p-4 space-y-1.5 text-xs leading-relaxed">
+              ${state.terminalLogs.map(entry => `
+                <div class="flex items-start gap-2 break-words">
+                  <span class="text-slate-500 shrink-0 select-none">[${escapeHtml(fmtTime(entry.ts))}]</span>
+                  <pre class="m-0 whitespace-pre-wrap break-words font-mono flex-1" style="color:${levelColor[entry.level] || '#E2E8F0'}">${escapeHtml(entry.text)}</pre>
+                </div>
+              `).join('')}
+            </div>
+
+            <form id="term-form" class="border-t border-slate-800 px-4 py-3 flex items-center gap-2 bg-[#050B1A]">
+              <span class="text-xs font-mono text-cyan-400 shrink-0">bss@shell:${escapeHtml(p?.slug || 'core')}$</span>
+              <input id="term-input" type="text" autocomplete="off" spellcheck="false" placeholder="help | health | verify <token> | send {...} | curl <url>" class="term-input text-xs" aria-label="Terminal command input" />
+            </form>
+          </section>
+
+          <!-- Right: Webhook Builder Panel -->
+          <section class="xl:col-span-5 surface-card rounded-2xl p-4 sm:p-5 flex flex-col gap-4">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="text-base font-semibold text-primary-v flex items-center gap-2">
+                <i data-lucide="webhook" class="w-4 h-4" style="color:var(--accent);"></i>
+                Webhook Builder
+              </h2>
+              <span id="json-valid-badge" class="badge ${jsonValid ? 'badge-success' : 'badge-danger'}">${jsonValid ? 'Valid JSON' : 'Invalid JSON'}</span>
+            </div>
+
+            ${p?.fallbackWorkerUrl ? `
+              <label class="flex items-center gap-2 text-xs text-secondary-v cursor-pointer">
+                <input type="checkbox" id="use-fallback-toggle" ${wb.useFallback ? 'checked' : ''} class="w-3.5 h-3.5 accent-blue-600" />
+                <span>Use Fallback Worker (<code class="font-mono">${escapeHtml(p.fallbackWorkerUrl)}</code>)</span>
+              </label>
+            ` : ''}
+
+            <!-- Preset Templates -->
+            <div>
+              <div class="text-xs font-medium text-secondary-v mb-1.5">Preset Templates</div>
+              <div class="flex flex-wrap gap-1.5">
+                ${Object.keys(WEBHOOK_TEMPLATES).map(tpl => `
+                  <button type="button" data-tpl="${escapeHtml(tpl)}" class="px-2.5 py-1.5 rounded-lg text-[11px] font-medium border transition ${wb.template === tpl ? 'badge-accent border-blue-500/40' : 'bg-elevated-v border-subtle-v text-secondary-v hover:text-primary-v'}">${escapeHtml(tpl)}</button>
+                `).join('')}
+              </div>
+            </div>
+
+            <!-- JSON Payload -->
+            <div class="flex-1 flex flex-col min-h-[160px]">
+              <div class="flex items-center justify-between mb-1">
+                <label for="wb-payload" class="text-xs font-medium text-secondary-v">JSON Payload</label>
+                <button type="button" id="wb-format-btn" class="text-[11px] hover:underline" style="color:var(--accent-text);">Prettify JSON</button>
+              </div>
+              <textarea id="wb-payload" rows="7" class="input-base rounded-xl px-3 py-2.5 text-xs font-mono flex-1 w-full" spellcheck="false">${escapeHtml(wb.payload)}</textarea>
+              ${!jsonValid ? `<div id="wb-json-err" class="text-[11px] mt-1" style="color:var(--danger);">${escapeHtml(jsonError)}</div>` : `<div id="wb-json-err" class="text-[11px] mt-1 hidden" style="color:var(--danger);"></div>`}
+            </div>
+
+            <!-- Custom Headers -->
+            <div class="space-y-2">
+              <div class="flex items-center justify-between">
+                <label class="flex items-center gap-2 text-xs font-medium text-secondary-v cursor-pointer">
+                  <input type="checkbox" id="wb-headers-toggle" ${wb.customHeadersEnabled ? 'checked' : ''} class="w-3.5 h-3.5 accent-blue-600" />
+                  <span>Custom Headers</span>
+                </label>
+                ${wb.customHeadersEnabled ? `<button type="button" id="wb-add-header-btn" class="text-[11px] hover:underline" style="color:var(--accent-text);">+ Add Header</button>` : ''}
+              </div>
+              ${wb.customHeadersEnabled ? `
+                <div class="space-y-1.5">
+                  ${wb.customHeaders.map((h, idx) => `
+                    <div class="flex items-center gap-1.5">
+                      <input data-hkey="${idx}" value="${escapeHtml(h.key)}" placeholder="Header name" class="input-base rounded-lg px-2.5 py-1.5 text-xs font-mono w-2/5" />
+                      <input data-hval="${idx}" value="${escapeHtml(h.value)}" placeholder="${h.key.toLowerCase().includes('secret') && p?.webhookSecret ? '(uses project secret if blank)' : 'value'}" class="input-base rounded-lg px-2.5 py-1.5 text-xs font-mono flex-1" />
+                      <button type="button" data-hdel="${idx}" class="btn-ghost p-1.5 rounded text-muted-v hover:text-rose-500" aria-label="Remove header"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
+                    </div>
+                  `).join('')}
+                </div>
+              ` : ''}
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 pt-1">
+              <button type="button" id="wb-send-post-btn" class="btn-primary rounded-lg px-3 py-2.5 text-xs sm:text-sm font-medium inline-flex items-center justify-center gap-1.5 touch-target">
+                <i data-lucide="send" class="w-4 h-4"></i>Send POST
+              </button>
+              <button type="button" id="wb-test-get-btn" class="btn-secondary rounded-lg px-3 py-2.5 text-xs sm:text-sm font-medium inline-flex items-center justify-center gap-1.5 touch-target">
+                <i data-lucide="check-circle-2" class="w-4 h-4"></i>Test GET Verify
+              </button>
+            </div>
+          </section>
+        </div>
+      `;
+
+      const outEl = container.querySelector('#term-output');
+      outEl.scrollTop = outEl.scrollHeight;
+
+      const inpEl = container.querySelector('#term-input');
+      inpEl.focus();
+
+      container.querySelector('#simulate-mode-toggle').addEventListener('change', e => {
+        state.webhookBuilder.simulateMode = e.target.checked;
+        saveState();
+        showToast(e.target.checked ? 'Simulate (Dry-Run) mode enabled' : 'Live HTTPS fetch mode enabled', 'info');
+      });
+
+      const fb = container.querySelector('#use-fallback-toggle');
+      if (fb) {
+        fb.addEventListener('change', e => {
+          state.webhookBuilder.useFallback = e.target.checked;
+          saveState();
+          renderModule();
+        });
+      }
+
+      container.querySelector('#term-clear-btn').addEventListener('click', () => {
+        state.terminalLogs = [{ ts: new Date().toISOString(), level: 'muted', text: 'Terminal cleared.' }];
+        saveState();
+        renderModule();
+      });
+
+      container.querySelector('#term-export-btn').addEventListener('click', () => {
+        const text = state.terminalLogs.map(l => `[${l.ts}] [${l.level.toUpperCase()}] ${l.text}`).join('\n');
+        downloadFile(`bssshell-logs-${p?.slug || 'core'}.txt`, text);
+      });
+
+      // Terminal command execution
+      container.querySelector('#term-form').addEventListener('submit', async e => {
+        e.preventDefault();
+        const raw = inpEl.value.trim();
+        if (!raw) return;
+        state.commandHistory.unshift(raw);
+        if (state.commandHistory.length > 40) state.commandHistory = state.commandHistory.slice(0, 40);
+        termHistIndex = -1;
+        inpEl.value = '';
+        await runTerminalCommand(raw);
+        syncHeader();
+        renderModule();
+      });
+
+      // History Up/Down + Tab Autocomplete
+      inpEl.addEventListener('keydown', e => {
+        if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          if (state.commandHistory.length && termHistIndex < state.commandHistory.length - 1) {
+            termHistIndex++;
+            inpEl.value = state.commandHistory[termHistIndex];
+          }
+        } else if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          if (termHistIndex > 0) {
+            termHistIndex--;
+            inpEl.value = state.commandHistory[termHistIndex];
+          } else {
+            termHistIndex = -1;
+            inpEl.value = '';
+          }
+        } else if (e.key === 'Tab') {
+          e.preventDefault();
+          const val = inpEl.value;
+          const parts = val.split(/\s+/);
+          if (parts.length <= 1) {
+            const match = TERMINAL_COMMANDS.find(c => c.startsWith(parts[0].toLowerCase()));
+            if (match) inpEl.value = match + (['use', 'verify', 'send', 'curl'].includes(match) ? ' ' : '');
+          } else if (parts[0] === 'use') {
+            const match = state.projects.find(pr => pr.slug.startsWith(parts[1].toLowerCase()));
+            if (match) inpEl.value = 'use ' + match.slug;
+          }
+        }
+      });
+
+      // Webhook builder interactions
+      container.querySelectorAll('[data-tpl]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const tpl = btn.dataset.tpl;
+          state.webhookBuilder.template = tpl;
+          state.webhookBuilder.payload = JSON.stringify(WEBHOOK_TEMPLATES[tpl](p?.slug || 'core'), null, 2);
+          saveState();
+          renderModule();
+        });
+      });
+
+      const payloadTa = container.querySelector('#wb-payload');
+      const badge = container.querySelector('#json-valid-badge');
+      const errBox = container.querySelector('#wb-json-err');
+      payloadTa.addEventListener('input', () => {
+        state.webhookBuilder.payload = payloadTa.value;
+        try {
+          JSON.parse(payloadTa.value);
+          badge.className = 'badge badge-success';
+          badge.textContent = 'Valid JSON';
+          errBox.classList.add('hidden');
+        } catch (err) {
+          badge.className = 'badge badge-danger';
+          badge.textContent = 'Invalid JSON';
+          errBox.textContent = err.message;
+          errBox.classList.remove('hidden');
+        }
+        saveState();
+      });
+
+      container.querySelector('#wb-format-btn').addEventListener('click', () => {
+        try {
+          const pretty = JSON.stringify(JSON.parse(payloadTa.value), null, 2);
+          payloadTa.value = pretty;
+          state.webhookBuilder.payload = pretty;
+          saveState();
+          showToast('JSON formatted', 'success');
+        } catch (err) {
+          showToast('Fix JSON syntax first', 'error');
+        }
+      });
+
+      container.querySelector('#wb-headers-toggle').addEventListener('change', e => {
+        state.webhookBuilder.customHeadersEnabled = e.target.checked;
+        saveState();
+        renderModule();
+      });
+
+      const addH = container.querySelector('#wb-add-header-btn');
+      if (addH) addH.addEventListener('click', () => {
+        state.webhookBuilder.customHeaders.push({ key: '', value: '' });
+        saveState();
+        renderModule();
+      });
+
+      container.querySelectorAll('[data-hkey]').forEach(inp => {
+        inp.addEventListener('input', () => { state.webhookBuilder.customHeaders[Number(inp.dataset.hkey)].key = inp.value; saveState(); });
+      });
+      container.querySelectorAll('[data-hval]').forEach(inp => {
+        inp.addEventListener('input', () => { state.webhookBuilder.customHeaders[Number(inp.dataset.hval)].value = inp.value; saveState(); });
+      });
+      container.querySelectorAll('[data-hdel]').forEach(btn => {
+        btn.addEventListener('click', () => { state.webhookBuilder.customHeaders.splice(Number(btn.dataset.hdel), 1); saveState(); renderModule(); });
+      });
+
+      container.querySelector('#wb-send-post-btn').addEventListener('click', async () => {
+        let parsed;
+        try { parsed = JSON.stringify(JSON.parse(state.webhookBuilder.payload)); }
+        catch (err) { showToast('Invalid JSON payload', 'error'); return; }
+        const hdrs = { 'Content-Type': 'application/json' };
+        if (state.webhookBuilder.customHeadersEnabled) {
+          state.webhookBuilder.customHeaders.forEach(h => {
+            if (!h.key.trim()) return;
+            const k = h.key.trim();
+            const v = h.value.trim() || (k.toLowerCase() === 'x-webhook-secret' && p?.webhookSecret ? p.webhookSecret : '');
+            if (v) hdrs[k] = v;
+          });
+        }
+        await executeRequest({ project: p, method: 'POST', url: targetUrl, headers: hdrs, payload: state.webhookBuilder.payload, simulate: state.webhookBuilder.simulateMode, label: state.webhookBuilder.template });
+        syncHeader();
+        renderModule();
+      });
+
+      container.querySelector('#wb-test-get-btn').addEventListener('click', async () => {
+        const token = p?.verifyToken || 'demo_token';
+        const url = `${targetUrl}?hub.mode=subscribe&hub.verify_token=${encodeURIComponent(token)}&hub.challenge=bssshell_${Date.now().toString().slice(-5)}`;
+        await executeRequest({ project: p, method: 'GET', url, simulate: state.webhookBuilder.simulateMode, label: 'GET Verify Token' });
+        syncHeader();
+        renderModule();
+      });
+    }
+
+    async function runTerminalCommand(raw) {
+      const p = getActiveProject();
+      addTermLog('cmd', `bss@shell:${p?.slug || 'core'}$ ${raw}`);
+      const parts = raw.split(/\s+/);
+      const cmd = parts[0].toLowerCase();
+      const rest = raw.slice(cmd.length).trim();
+
+      if (cmd === 'help') {
+        addTermLog('info', [
+          'Available BSSShell commands:',
+          '  help              Show this command list',
+          '  clear             Clear terminal output',
+          '  projects          List all registered projects',
+          '  use <slug>        Switch active project context',
+          '  status            Show active project gateway status & stats',
+          '  health            Ping https://api.bssgroupbd.com/health',
+          '  verify <token>    Test GET ?hub.verify_token=<token>',
+          '  send <json>       Send POST webhook payload to active project',
+          '  env               List required Cloudflare/Vercel env var keys (values masked)',
+          '  curl <url>        Perform GET request against a public https:// URL',
+          '  export-logs       Download terminal output as a .txt file'
+        ].join('\n'));
+      } else if (cmd === 'clear') {
+        state.terminalLogs = [];
+      } else if (cmd === 'projects') {
+        const lines = state.projects.map(pr => `${pr.id === state.activeProjectId ? '* ' : '  '}${pr.slug.padEnd(14)} ${pr.env.padEnd(8)} ${pr.archived ? '[archived] ' : ''}${pr.name} → ${pr.gatewayUrl}`);
+        addTermLog('output', lines.join('\n'));
+      } else if (cmd === 'use') {
+        const target = getProjectBySlug(rest);
+        if (!target) {
+          addTermLog('error', `Project slug "${rest}" not found. Run "projects" to see available slugs.`);
+        } else {
+          state.activeProjectId = target.id;
+          addTermLog('success', `Switched active project to ${target.name} (${target.slug})`);
+        }
+      } else if (cmd === 'status') {
+        if (!p) { addTermLog('warning', 'No active project selected.'); return; }
+        const openErr = state.errors.filter(e => e.projectId === p.id && e.status === 'open').length;
+        addTermLog('output', [
+          `Project:      ${p.name} (${p.slug})`,
+          `Environment:  ${p.env}${p.archived ? ' [archived]' : ''}`,
+          `Gateway URL:  ${p.gatewayUrl}`,
+          `Fallback:     ${p.fallbackWorkerUrl || '(none)'}`,
+          `Last Ping:    ${p.lastPingAt ? `${fmtDateTime(p.lastPingAt)} (${p.lastStatus} · ${p.lastLatencyMs}ms)` : 'Never'}`,
+          `Open Errors:  ${openErr}`,
+          `Mode:         ${state.webhookBuilder.simulateMode ? 'SIM (Dry-Run)' : 'LIVE (HTTPS fetch)'}`
+        ].join('\n'));
+      } else if (cmd === 'health') {
+        await executeRequest({ project: p, method: 'GET', url: `${GATEWAY_BASE}/health`, simulate: state.webhookBuilder.simulateMode, label: 'CLI health' });
+      } else if (cmd === 'verify') {
+        const tok = rest || p?.verifyToken || 'demo_token';
+        const url = `${p?.gatewayUrl || GATEWAY_BASE + '/health'}?hub.mode=subscribe&hub.verify_token=${encodeURIComponent(tok)}&hub.challenge=cli_ok`;
+        await executeRequest({ project: p, method: 'GET', url, simulate: state.webhookBuilder.simulateMode, label: 'CLI verify' });
+      } else if (cmd === 'send') {
+        if (!rest) { addTermLog('warning', 'Usage: send {"event":"test.ping"}'); return; }
+        try { JSON.parse(rest); } catch (e) { addTermLog('error', `Invalid JSON: ${e.message}`); return; }
+        const hdrs = { 'Content-Type': 'application/json' };
+        if (p?.webhookSecret) hdrs['x-webhook-secret'] = p.webhookSecret;
+        await executeRequest({ project: p, method: 'POST', url: p?.gatewayUrl || `${GATEWAY_BASE}/webhook`, headers: hdrs, payload: rest, simulate: state.webhookBuilder.simulateMode, label: 'CLI send' });
+      } else if (cmd === 'env') {
+        if (!p) return;
+        const prefix = p.slug.toUpperCase().replace(/[^A-Z0-9]/g, '_');
+        addTermLog('output', [
+          `Required Environment Variables for ${p.name}:`,
+          `  ${prefix}_VERIFY_TOKEN   = ${p.verifyToken ? '(set locally, masked)' : '(not set)'}`,
+          `  ${prefix}_WEBHOOK_SECRET = ${p.webhookSecret ? '(set locally, masked)' : '(not set)'}`,
+          `  ${prefix}_TARGET_URL     = ${p.erpTargetUrl ? '(set)' : '(not set)'}`
+        ].join('\n'));
+      } else if (cmd === 'curl') {
+        if (!rest || !/^https:\/\//i.test(rest)) {
+          addTermLog('error', 'Usage: curl https://example.com/endpoint (HTTPS public URLs only)');
+          return;
+        }
+        await executeRequest({ project: p, method: 'GET', url: rest, simulate: state.webhookBuilder.simulateMode, label: 'CLI curl' });
+      } else if (cmd === 'export-logs') {
+        const text = state.terminalLogs.map(l => `[${l.ts}] [${l.level.toUpperCase()}] ${l.text}`).join('\n');
+        downloadFile(`bssshell-logs-${p?.slug || 'core'}.txt`, text);
+        addTermLog('success', 'Exported terminal log file.');
+      } else {
+        addTermLog('error', `Unknown command: "${cmd}". Type "help" for available commands.`);
+      }
+      saveState();
+    }
+
+    // ---------------------------------------------------------
+    // MODULE 3: Live Error Inbox (Sentry-style)
+    // ---------------------------------------------------------
+    function renderErrors(container) {
+      const filtered = state.errors.filter(e => {
+        if (errorScopeFilter === 'active' && e.projectId !== state.activeProjectId) return false;
+        if (errorSeverityFilter !== 'all' && e.severity !== errorSeverityFilter) return false;
+        if (errorStatusFilter !== 'all' && e.status !== errorStatusFilter) return false;
+        if (searchFilterText && !(e.title.toLowerCase().includes(searchFilterText) || e.message.toLowerCase().includes(searchFilterText))) return false;
+        return true;
+      });
+
+      const sevBadge = s => s === 'critical' ? 'badge-danger' : s === 'error' ? 'badge-warning' : 'badge-info';
+
+      container.innerHTML = `
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-primary-v">Live Error Inbox</h1>
+            <p class="text-sm text-secondary-v">Sentry-style grouped errors across projects with one-click handoff to the Fix Advisor.</p>
+          </div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <button id="add-sample-err-btn" class="btn-secondary rounded-lg px-3 py-2 text-xs sm:text-sm font-medium inline-flex items-center gap-1.5">
+              <i data-lucide="zap" class="w-4 h-4"></i>Load Sample
+            </button>
+            <button id="add-raw-err-btn" class="btn-primary rounded-lg px-3 py-2 text-xs sm:text-sm font-medium inline-flex items-center gap-1.5">
+              <i data-lucide="plus" class="w-4 h-4"></i>Paste Error JSON
+            </button>
+          </div>
+        </div>
+
+        <div class="surface-card rounded-xl p-3 flex flex-wrap items-center gap-2 justify-between">
+          <div class="flex flex-wrap items-center gap-1.5">
+            ${['all', 'critical', 'error', 'warning'].map(s => `
+              <button data-err-sev="${s}" class="px-2.5 py-1.5 rounded-lg text-xs font-medium capitalize border transition ${errorSeverityFilter === s ? 'badge-accent border-blue-500/40' : 'bg-elevated-v border-subtle-v text-secondary-v'}">${s}</button>
+            `).join('')}
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="err-scope-sel" class="input-base rounded-lg px-2.5 py-1.5 text-xs">
+              <option value="all" ${errorScopeFilter === 'all' ? 'selected' : ''}>All Projects</option>
+              <option value="active" ${errorScopeFilter === 'active' ? 'selected' : ''}>Active Project Only</option>
+            </select>
+            <select id="err-status-sel" class="input-base rounded-lg px-2.5 py-1.5 text-xs">
+              <option value="open" ${errorStatusFilter === 'open' ? 'selected' : ''}>Open</option>
+              <option value="resolved" ${errorStatusFilter === 'resolved' ? 'selected' : ''}>Resolved</option>
+              <option value="all" ${errorStatusFilter === 'all' ? 'selected' : ''}>All Statuses</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="space-y-3">
+          ${filtered.length ? filtered.map(err => {
+            const proj = getProjectById(err.projectId);
+            return `
+              <article class="surface-card rounded-2xl p-4 sm:p-5 space-y-3">
+                <div class="flex items-start justify-between gap-3 flex-wrap">
+                  <div class="min-w-0 flex-1">
+                    <div class="flex items-center gap-2 flex-wrap mb-1">
+                      <span class="badge ${sevBadge(err.severity)}">${escapeHtml(err.severity)}</span>
+                      <span class="badge badge-neutral">${escapeHtml(proj?.slug || 'core')}</span>
+                      <span class="badge badge-neutral">${escapeHtml(err.source || 'App')}</span>
+                      ${err.status === 'resolved' ? `<span class="badge badge-success">resolved</span>` : ''}
+                      <span class="text-[11px] text-muted-v">${err.count} event${err.count === 1 ? '' : 's'} · ${escapeHtml(fmtDateTime(err.lastSeen))}</span>
+                    </div>
+                    <h2 class="text-sm sm:text-base font-semibold text-primary-v break-words">${escapeHtml(err.title)}</h2>
+                    <p class="text-xs text-secondary-v mt-1 break-words">${escapeHtml(err.message)}</p>
+                  </div>
+                </div>
+
+                <details class="surface-elevated rounded-xl overflow-hidden">
+                  <summary class="px-3 py-2 text-xs font-medium text-secondary-v cursor-pointer hover:text-primary-v">Inspect Stack Trace</summary>
+                  <pre class="px-3 pb-3 pt-1 text-[11px] font-mono text-primary-v overflow-x-auto whitespace-pre-wrap">${escapeHtml(err.stack)}</pre>
+                </details>
+
+                <div class="flex items-center gap-2 flex-wrap pt-1">
+                  <button data-err-fix="${escapeHtml(err.id)}" class="btn-primary rounded-lg px-3 py-1.5 text-xs font-medium inline-flex items-center gap-1.5">
+                    <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>Send to Fix Advisor
+                  </button>
+                  <button data-err-toggle="${escapeHtml(err.id)}" class="btn-secondary rounded-lg px-3 py-1.5 text-xs font-medium">
+                    ${err.status === 'open' ? 'Mark Resolved' : 'Reopen'}
+                  </button>
+                  <button data-err-del="${escapeHtml(err.id)}" class="btn-ghost rounded-lg px-2.5 py-1.5 text-xs text-muted-v hover:text-rose-500">Dismiss</button>
+                </div>
+              </article>
+            `;
+          }).join('') : `
+            <div class="surface-card rounded-2xl p-8 text-center space-y-2">
+              <i data-lucide="check-circle-2" class="w-8 h-8 mx-auto" style="color:var(--success);"></i>
+              <div class="font-semibold text-primary-v">Inbox zero for current filters</div>
+              <p class="text-sm text-secondary-v">Paste raw error JSON or load a sample event to test triage.</p>
+            </div>
+          `}
+        </div>
+      `;
+
+      container.querySelectorAll('[data-err-sev]').forEach(b => b.addEventListener('click', () => { errorSeverityFilter = b.dataset.errSev; renderModule(); }));
+      container.querySelector('#err-scope-sel').addEventListener('change', e => { errorScopeFilter = e.target.value; renderModule(); });
+      container.querySelector('#err-status-sel').addEventListener('change', e => { errorStatusFilter = e.target.value; renderModule(); });
+
+      container.querySelector('#add-sample-err-btn').addEventListener('click', () => {
+        const p = getActiveProject();
+        state.errors.unshift({
+          id: uid('err'),
+          projectId: p?.id || state.projects[0].id,
+          severity: 'error',
+          title: 'Next.js Hydration failed because initial UI does not match server',
+          source: 'Next.js',
+          stackHint: 'Next.js',
+          issueType: 'Runtime Bug',
+          count: 2,
+          status: 'open',
+          lastSeen: new Date().toISOString(),
+          message: 'Text content does not match server-rendered HTML (localStorage theme read during SSR).',
+          stack: `Error: Hydration failed because the initial UI does not match what was rendered on the server.\n  at ThemeToggle (components/ThemeToggle.tsx:12:9)\n  at Topbar (components/Topbar.tsx:41:7)`
+        });
+        saveState();
+        syncHeader();
+        renderModule();
+        showToast('Sample error added to inbox', 'info');
+      });
+
+      container.querySelector('#add-raw-err-btn').addEventListener('click', () => {
+        const p = getActiveProject();
+        openModal({
+          title: 'Add / Paste Raw Error JSON',
+          bodyHtml: `
+            <p class="text-xs text-secondary-v">Paste JSON with <code class="font-mono">title</code>, <code class="font-mono">severity</code> (critical|error|warning), <code class="font-mono">message</code>, and <code class="font-mono">stack</code> — or paste plain error text.</p>
+            <textarea id="raw-err-input" rows="8" class="input-base rounded-xl px-3 py-2.5 text-xs font-mono w-full" placeholder='{"severity":"critical","title":"502 Bad Gateway on /minmax/webhook","message":"Upstream ERP timeout","stack":"TimeoutError: fetch failed..."}'></textarea>
+          `,
+          footerHtml: `
+            <button type="button" class="btn-secondary rounded-lg px-4 py-2 text-sm" data-close-modal>Cancel</button>
+            <button type="button" id="submit-raw-err" class="btn-primary rounded-lg px-4 py-2 text-sm font-medium">Add to Inbox</button>
+          `,
+          onMount: card => {
+            card.querySelector('#submit-raw-err').addEventListener('click', () => {
+              const raw = card.querySelector('#raw-err-input').value.trim();
+              if (!raw) { showToast('Enter error JSON or message', 'warning'); return; }
+              let obj;
+              try { obj = JSON.parse(raw); } catch (e) {
+                obj = { severity: 'error', title: raw.split('\n')[0].slice(0, 90), message: raw, stack: raw };
+              }
+              state.errors.unshift({
+                id: uid('err'),
+                projectId: p?.id || state.projects[0].id,
+                severity: ['critical', 'error', 'warning'].includes(obj.severity) ? obj.severity : 'error',
+                title: obj.title || obj.error || 'Captured Runtime Error',
+                source: obj.source || 'Manual Import',
+                stackHint: obj.stackHint || 'React/Vite',
+                issueType: obj.issueType || 'Runtime Bug',
+                count: Number(obj.count) || 1,
+                status: 'open',
+                lastSeen: new Date().toISOString(),
+                message: obj.message || obj.title || raw,
+                stack: obj.stack || obj.message || raw
+              });
+              saveState();
+              syncHeader();
+              renderModule();
+              closeModal();
+              showToast('Error added to inbox', 'success');
+            });
+          }
+        });
+      });
+
+      container.querySelectorAll('[data-err-fix]').forEach(b => {
+        b.addEventListener('click', () => {
+          const err = state.errors.find(x => x.id === b.dataset.errFix);
+          if (!err) return;
+          state.activeProjectId = err.projectId;
+          state.advisorDraft.issueType = err.issueType || 'Runtime Bug';
+          state.advisorDraft.stack = err.stackHint || 'React/Vite';
+          state.advisorDraft.errorLog = `${err.title}\n${err.message}\n\n${err.stack}`;
+          state.advisorDraft.lastAnalysis = analyzeBug(state.advisorDraft);
+          state.activeModule = 'advisor';
+          saveState();
+          syncHeader();
+          renderModule();
+          showToast('Error loaded into Code & Bug Fix Advisor', 'success');
+        });
+      });
+
+      container.querySelectorAll('[data-err-toggle]').forEach(b => {
+        b.addEventListener('click', () => {
+          const err = state.errors.find(x => x.id === b.dataset.errToggle);
+          if (!err) return;
+          err.status = err.status === 'open' ? 'resolved' : 'open';
+          saveState();
+          syncHeader();
+          renderModule();
+        });
+      });
+
+      container.querySelectorAll('[data-err-del]').forEach(b => {
+        b.addEventListener('click', () => {
+          state.errors = state.errors.filter(x => x.id !== b.dataset.errDel);
+          saveState();
+          syncHeader();
+          renderModule();
+          showToast('Error dismissed', 'info');
+        });
+      });
+    }
+
+    // ---------------------------------------------------------
+    // MODULE 4: Code & Bug Fix Advisor (Antigravity-style)
+    // ---------------------------------------------------------
+    const ISSUE_TYPES = ['Runtime Bug', 'Build/TypeScript Error', 'CORS / Webhook Failure', 'Auth / Login Bug', 'Performance / Slow Render', 'API Integration', 'Mobile App Crash'];
+    const STACKS = ['React/Vite', 'Next.js', 'Cloudflare Worker', 'Node/Express', 'Flutter', 'React Native', 'Python', 'Laravel', 'CSS/Tailwind'];
+
+    function analyzeBug(draft) {
+      const text = `${draft.issueType} ${draft.stack} ${draft.errorLog} ${draft.codeSnippet}`.toLowerCase();
+      const proj = getActiveProject();
+      const slug = proj?.slug || 'core';
+      const findings = [];
+      let patchSteps = [];
+
+      if (/cors|access-control-allow-origin|preflight|options/.test(text) || draft.issueType === 'CORS / Webhook Failure') {
+        findings.push('Missing or incomplete CORS headers on the preflight (OPTIONS) or error response.');
+        patchSteps.push('Handle `if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders });` at the very top of your worker/route.');
+        patchSteps.push('Attach `corsHeaders` (`Access-Control-Allow-Origin`, `Access-Control-Allow-Methods`, `Access-Control-Allow-Headers`) to BOTH 2xx and 4xx/5xx responses.');
+      }
+      if (/cannot read properties of undefined|cannot read properties of null|null check operator|nonetype/.test(text)) {
+        findings.push('Unsafe nested property dereference before data is loaded or validated.');
+        patchSteps.push('Guard access with optional chaining (`data?.customer?.customer_id`) and early return / fallback UI when payload is incomplete.');
+        patchSteps.push('Validate incoming webhook JSON schema at the API boundary before passing to UI components.');
+      }
+      if (/401|403|unauthorized|verify_token|webhook-secret|csrf|jwt/.test(text) || draft.issueType === 'Auth / Login Bug') {
+        findings.push('Authentication token, Verify Token, or Webhook Secret mismatch between sender and server environment variable.');
+        patchSteps.push(`Verify \`${slug.toUpperCase()}_VERIFY_TOKEN\` and \`${slug.toUpperCase()}_WEBHOOK_SECRET\` match in Cloudflare/Vercel Env Vars (avoid hardcoding in repo).`);
+        patchSteps.push('Use constant-time comparison and trim stray whitespace/newlines in env vars.');
+      }
+      if (/hydration|mismatch|window is not defined|localstorage is not defined/.test(text)) {
+        findings.push('Client-only API (`window`, `localStorage`, `Date.now()`) executed during SSR render.');
+        patchSteps.push('Defer reading browser state into a `useEffect` with a `mounted` flag so initial server and client markup match identically.');
+      }
+      if (/typescript|ts\d{4}|type '.*' is not assignable|module not found/.test(text) || draft.issueType === 'Build/TypeScript Error') {
+        findings.push('TypeScript contract mismatch or missing import/path alias during build.');
+        patchSteps.push('Align the prop/response interface with the actual runtime payload and run `tsc --noEmit` locally before pushing to GitHub.');
+      }
+      if (/slow|render|cls|lcp|re-render|loop|freeze/.test(text) || draft.issueType === 'Performance / Slow Render') {
+        findings.push('Unnecessary re-renders, unmemoized derived data, or layout shift from unsized media.');
+        patchSteps.push('Memoize expensive list filters, move inline objects out of effect dependencies, and give charts/images explicit aspect ratios or heights.');
+      }
+      if (!findings.length) {
+        findings.push(`Likely ${draft.issueType.toLowerCase()} inside the ${draft.stack} execution path triggered by unexpected input or state transition.`);
+        patchSteps.push('Reproduce with a minimal failing payload, add a narrow guard clause right at the failing line, and avoid broad refactors.');
+        patchSteps.push('Log structured context (status code, route, project slug) without exposing secrets.');
+      }
+
+      const aiStudioPrompt = `You are a senior ${draft.stack} engineer fixing a ${draft.issueType} in project "${proj?.name || 'BSSShell Project'}" (slug: ${slug}).
+
+## Error Log
+\`\`\`
+${draft.errorLog.trim() || '(Paste exact error message & stack trace)'}
+\`\`\`
+
+## Relevant Code Snippet
+\`\`\`
+${draft.codeSnippet.trim() || '(Paste minimal failing snippet)'}
+\`\`\`
+
+## Client-Side Diagnosis Hints
+${findings.map(f => '- ' + f).join('\n')}
+
+## Instructions
+1. Identify the exact root cause in 2 sentences.
+2. Provide a minimal-diff patch (do NOT refactor unrelated code or break Light/Dark mode or mobile 360px layout).
+3. Keep all secrets in Cloudflare/Vercel Environment Variables — zero hardcoded keys.
+4. Provide a 2-step verification test.`;
+
+      const githubIssue = `### [${draft.issueType}] ${proj?.name || 'Project'} (${draft.stack})
+
+**Summary**
+${findings[0]}
+
+**Error Log**
+\`\`\`
+${draft.errorLog.trim() || 'Attach log output here'}
+\`\`\`
+
+**Safe Minimal-Diff Fix Plan**
+${patchSteps.map((s, i) => `${i + 1}. ${s}`).join('\n')}
+
+**Acceptance Criteria**
+- [ ] Root cause resolved with minimal diff
+- [ ] Verified in Light & Dark modes + mobile 360px+
+- [ ] No secrets committed to repo`;
+
+      return { findings, patchSteps, aiStudioPrompt, githubIssue, analyzedAt: new Date().toISOString() };
+    }
+
+    function renderAdvisor(container) {
+      const d = state.advisorDraft;
+      const a = d.lastAnalysis;
+
+      container.innerHTML = `
+        <div>
+          <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-primary-v">Code &amp; Bug Fix Advisor</h1>
+          <p class="text-sm text-secondary-v">Smart client-side root-cause analyzer, minimal-diff patch strategy, and copy-ready prompts for Google AI Studio or GitHub.</p>
+        </div>
+
+        <div class="grid grid-cols-1 xl:grid-cols-12 gap-4">
+          <section class="xl:col-span-6 surface-card rounded-2xl p-4 sm:p-5 space-y-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-medium text-secondary-v mb-1">Issue Type</label>
+                <select id="adv-issue" class="input-base rounded-lg px-3 py-2 text-sm w-full">
+                  ${ISSUE_TYPES.map(t => `<option value="${escapeHtml(t)}" ${d.issueType === t ? 'selected' : ''}>${escapeHtml(t)}</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-secondary-v mb-1">Stack</label>
+                <select id="adv-stack" class="input-base rounded-lg px-3 py-2 text-sm w-full">
+                  ${STACKS.map(s => `<option value="${escapeHtml(s)}" ${d.stack === s ? 'selected' : ''}>${escapeHtml(s)}</option>`).join('')}
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-medium text-secondary-v mb-1">Error Log / Stack Trace</label>
+              <textarea id="adv-err" rows="5" placeholder="Paste console error, HTTP 401/500/CORS diagnostic, or stack trace..." class="input-base rounded-xl px-3 py-2.5 text-xs font-mono w-full">${escapeHtml(d.errorLog)}</textarea>
+            </div>
+
+            <div>
+              <label class="block text-xs font-medium text-secondary-v mb-1">Code Snippet (optional)</label>
+              <textarea id="adv-code" rows="5" placeholder="Paste the failing function, component, or worker route..." class="input-base rounded-xl px-3 py-2.5 text-xs font-mono w-full">${escapeHtml(d.codeSnippet)}</textarea>
+            </div>
+
+            <div class="flex items-center gap-2 flex-wrap">
+              <button id="adv-analyze-btn" class="btn-primary rounded-lg px-4 py-2.5 text-sm font-medium inline-flex items-center gap-1.5">
+                <i data-lucide="sparkles" class="w-4 h-4"></i>Analyze &amp; Build Fix Prompt
+              </button>
+              <button id="adv-clear-btn" class="btn-ghost rounded-lg px-3 py-2.5 text-sm">Clear</button>
+            </div>
+
+            <div class="pt-3 border-t border-subtle-v space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-semibold text-secondary-v">Optional Server-Proxied AI Endpoint (No API keys in browser)</span>
+                <span class="badge badge-neutral">Optional</span>
+              </div>
+              <div class="flex flex-col sm:flex-row gap-2">
+                <input id="adv-proxy-url" value="${escapeHtml(d.proxyUrl)}" placeholder="https://api.bssgroupbd.com/ai/diagnose" class="input-base rounded-lg px-3 py-2 text-xs font-mono flex-1" />
+                <button id="adv-proxy-btn" class="btn-secondary rounded-lg px-3 py-2 text-xs font-medium shrink-0 inline-flex items-center justify-center gap-1.5">
+                  <i data-lucide="send" class="w-3.5 h-3.5"></i>Call Proxy AI
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <section class="xl:col-span-6 surface-card rounded-2xl p-4 sm:p-5 flex flex-col gap-4">
+            ${a ? `
+              <div>
+                <div class="flex items-center justify-between mb-2">
+                  <h2 class="text-sm font-semibold text-primary-v flex items-center gap-1.5"><i data-lucide="search-check" class="w-4 h-4" style="color:var(--accent);"></i>Root-Cause Analysis</h2>
+                  <span class="text-[11px] text-muted-v">${escapeHtml(fmtTime(a.analyzedAt))}</span>
+                </div>
+                <ul class="space-y-1.5 text-xs text-secondary-v list-disc pl-5">
+                  ${a.findings.map(f => `<li>${escapeHtml(f)}</li>`).join('')}
+                </ul>
+              </div>
+
+              <div class="surface-elevated rounded-xl p-3.5">
+                <div class="text-xs font-semibold text-primary-v mb-1.5">Safe Minimal-Diff Patch Strategy</div>
+                <ol class="space-y-1 text-xs text-secondary-v list-decimal pl-5">
+                  ${a.patchSteps.map(s => `<li>${escapeHtml(s)}</li>`).join('')}
+                </ol>
+              </div>
+
+              <div class="flex-1 flex flex-col gap-2">
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                  <div class="inline-flex rounded-lg p-1 bg-elevated-v border border-subtle-v">
+                    <button data-ptarget="aistudio" class="px-2.5 py-1 rounded text-xs font-medium ${d.promptTarget === 'aistudio' ? 'bg-surface-v text-primary-v shadow-sm' : 'text-secondary-v'}">AI Studio Prompt</button>
+                    <button data-ptarget="github" class="px-2.5 py-1 rounded text-xs font-medium ${d.promptTarget === 'github' ? 'bg-surface-v text-primary-v shadow-sm' : 'text-secondary-v'}">GitHub Issue / PR</button>
+                  </div>
+                  <button id="adv-copy-prompt" class="btn-secondary rounded-lg px-3 py-1.5 text-xs font-medium inline-flex items-center gap-1.5">
+                    <i data-lucide="copy" class="w-3.5 h-3.5"></i>Copy Prompt
+                  </button>
+                </div>
+                <pre class="terminal-shell rounded-xl p-3.5 text-[11px] leading-relaxed overflow-auto max-h-[300px] whitespace-pre-wrap">${escapeHtml(d.promptTarget === 'aistudio' ? a.aiStudioPrompt : a.githubIssue)}</pre>
+              </div>
+            ` : `
+              <div class="flex-1 flex flex-col items-center justify-center text-center py-12 space-y-2">
+                <i data-lucide="sparkles" class="w-9 h-9 text-muted-v"></i>
+                <div class="font-semibold text-primary-v">Ready to diagnose</div>
+                <p class="text-xs text-secondary-v max-w-xs">Select an issue type and stack, paste your error log, and click <strong>Analyze &amp; Build Fix Prompt</strong> — or send an error directly from the Live Error Inbox.</p>
+              </div>
+            `}
+          </section>
+        </div>
+      `;
+
+      container.querySelector('#adv-issue').addEventListener('change', e => { d.issueType = e.target.value; saveState(); });
+      container.querySelector('#adv-stack').addEventListener('change', e => { d.stack = e.target.value; saveState(); });
+      container.querySelector('#adv-err').addEventListener('input', e => { d.errorLog = e.target.value; saveState(); });
+      container.querySelector('#adv-code').addEventListener('input', e => { d.codeSnippet = e.target.value; saveState(); });
+      container.querySelector('#adv-proxy-url').addEventListener('input', e => { d.proxyUrl = e.target.value; saveState(); });
+
+      container.querySelector('#adv-analyze-btn').addEventListener('click', () => {
+        d.lastAnalysis = analyzeBug(d);
+        saveState();
+        renderModule();
+        showToast('Analysis & Fix Prompt generated', 'success');
+      });
+
+      container.querySelector('#adv-clear-btn').addEventListener('click', () => {
+        d.errorLog = '';
+        d.codeSnippet = '';
+        d.lastAnalysis = null;
+        saveState();
+        renderModule();
+      });
+
+      container.querySelector('#adv-proxy-btn').addEventListener('click', async () => {
+        const url = d.proxyUrl.trim();
+        if (!/^https:\/\//i.test(url)) { showToast('Enter a valid https:// proxy endpoint', 'warning'); return; }
+        showToast('Calling server-proxied AI endpoint...', 'info');
+        const res = await executeRequest({
+          project: getActiveProject(),
+          method: 'POST',
+          url,
+          headers: { 'Content-Type': 'application/json' },
+          payload: JSON.stringify({ issueType: d.issueType, stack: d.stack, errorLog: d.errorLog, codeSnippet: d.codeSnippet }, null, 2),
+          simulate: false,
+          label: 'AI Proxy Diagnose'
+        });
+        if (res.status >= 200 && res.status < 300) {
+          showToast('Proxy AI responded — check Request History', 'success');
+        } else {
+          showToast(`Proxy returned HTTP ${res.status || 'Network/CORS'} — using local analysis`, 'warning');
+        }
+      });
+
+      container.querySelectorAll('[data-ptarget]').forEach(b => {
+        b.addEventListener('click', () => { d.promptTarget = b.dataset.ptarget; saveState(); renderModule(); });
+      });
+
+      const copyBtn = container.querySelector('#adv-copy-prompt');
+      if (copyBtn) {
+        copyBtn.addEventListener('click', () => {
+          const text = d.promptTarget === 'aistudio' ? a.aiStudioPrompt : a.githubIssue;
+          copyText(text, 'Fix prompt copied');
+        });
+      }
+    }
+
+    // ---------------------------------------------------------
+    // MODULE 5: UI/UX & Design Advisor (with Live WCAG Calculator)
+    // ---------------------------------------------------------
+    function hexToRgb(hex) {
+      const h = String(hex || '').replace('#', '').trim();
+      const full = h.length === 3 ? h.split('').map(c => c + c).join('') : h;
+      if (!/^[0-9a-fA-F]{6}$/.test(full)) return null;
+      return [parseInt(full.slice(0, 2), 16), parseInt(full.slice(2, 4), 16), parseInt(full.slice(4, 6), 16)];
+    }
+
+    function luminance([r, g, b]) {
+      const ch = v => {
+        const s = v / 255;
+        return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+      };
+      return 0.2126 * ch(r) + 0.7152 * ch(g) + 0.0722 * ch(b);
+    }
+
+    function contrastRatio(fgHex, bgHex) {
+      const fg = hexToRgb(fgHex);
+      const bg = hexToRgb(bgHex);
+      if (!fg || !bg) return 1;
+      const l1 = luminance(fg);
+      const l2 = luminance(bg);
+      return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+    }
+
+    const UI_CHECKLIST_ITEMS = [
+      ['themeParity', 'Light & Dark Mode Parity', 'Semantic CSS variables, zero unreadable text or bright white flashes'],
+      ['mobile360', 'Mobile Responsive (360px+)', 'Zero horizontal overflow, collapsible nav drawer, stacked split panels'],
+      ['touchTargets', 'Touch Targets >= 44px', 'Buttons, inputs, and icon actions comfortably tappable on phones'],
+      ['cwvClsLcp', 'Core Web Vitals (CLS / LCP)', 'Explicit container heights on charts/images, fast hero paint'],
+      ['typography', 'Typography & Hierarchy', 'Clear type scale, >= 14px body text, crisp monospace for URLs/JSON'],
+      ['a11yFocus', 'ARIA & Focus-Visible States', 'Keyboard navigable controls with visible focus rings and labels'],
+      ['contrastAA', 'WCAG AA Contrast Verified', 'Normal text >= 4.5:1, large text & UI borders >= 3.0:1'],
+      ['emptyStates', 'Helpful Empty & Error States', 'Clear recovery actions instead of blank screens or raw exceptions']
+    ];
+
+    function renderUIUX(container) {
+      const done = UI_CHECKLIST_ITEMS.filter(([k]) => !!state.uiChecklist[k]).length;
+      const pct = Math.round((done / UI_CHECKLIST_ITEMS.length) * 100);
+
+      const ratio = contrastRatio(state.contrast.fg, state.contrast.bg);
+      const aaNormal = ratio >= 4.5;
+      const aaLarge = ratio >= 3.0;
+      const aaaNormal = ratio >= 7.0;
+      const aaaLarge = ratio >= 4.5;
+
+      const dp = state.designPrompt;
+      const genPrompt = `Design a production-grade ${dp.section} using ${dp.stack} in a "${dp.aesthetic}" style.
+Requirements:
+- ${dp.dualTheme ? 'True dual-theme support (crisp Light Mode + deep Dark Mode #060E22 / #0B1224) using semantic CSS variables.' : 'Single high-contrast theme with accessible tokens.'}
+- ${dp.mobileFirst ? 'Mobile-first responsive layout from 360px to 1440px+ with zero horizontal scroll and >=44px touch targets.' : 'Desktop-focused responsive layout.'}
+- WCAG AA contrast ratio (>= 4.5:1 body text), keyboard :focus-visible rings, and aria-labels on icon buttons.
+- Include realistic empty, loading, and error states (no placeholder lorem ipsum).${dp.notes ? '\n- Extra context: ' + dp.notes : ''}`;
+
+      container.innerHTML = `
+        <div>
+          <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-primary-v">UI/UX &amp; Design Advisor</h1>
+          <p class="text-sm text-secondary-v">Interactive quality audit, live WCAG AA/AAA contrast calculator, and section design prompt builder.</p>
+        </div>
+
+        <div class="grid grid-cols-1 xl:grid-cols-12 gap-4">
+          <!-- Audit Checklist -->
+          <section class="xl:col-span-6 surface-card rounded-2xl p-4 sm:p-5 space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="text-base font-semibold text-primary-v">UI/UX Audit Checklist</h2>
+              <span class="badge ${pct === 100 ? 'badge-success' : 'badge-accent'}">${done}/${UI_CHECKLIST_ITEMS.length} (${pct}%)</span>
+            </div>
+            <div class="w-full h-2 rounded-full bg-elevated-v overflow-hidden">
+              <div class="h-full rounded-full transition-all" style="width:${pct}%; background:${pct === 100 ? 'var(--success)' : 'var(--accent)'};"></div>
+            </div>
+            <div class="space-y-2">
+              ${UI_CHECKLIST_ITEMS.map(([k, title, desc]) => `
+                <label class="flex items-start gap-3 p-2.5 rounded-xl surface-elevated cursor-pointer hover:border-strong-v transition">
+                  <input type="checkbox" data-ui-chk="${k}" ${state.uiChecklist[k] ? 'checked' : ''} class="mt-0.5 w-4 h-4 accent-blue-600 shrink-0" />
+                  <div class="min-w-0">
+                    <div class="text-sm font-medium text-primary-v ${state.uiChecklist[k] ? 'line-through opacity-70' : ''}">${escapeHtml(title)}</div>
+                    <div class="text-[11px] text-muted-v">${escapeHtml(desc)}</div>
+                  </div>
+                </label>
+              `).join('')}
+            </div>
+          </section>
+
+          <!-- Right Column: Contrast Calculator + Design Prompt -->
+          <div class="xl:col-span-6 space-y-4">
+            <section class="surface-card rounded-2xl p-4 sm:p-5 space-y-4">
+              <div class="flex items-center justify-between">
+                <h2 class="text-base font-semibold text-primary-v">WCAG AA/AAA Contrast Calculator</h2>
+                <button id="swap-contrast-btn" class="btn-secondary rounded-lg px-2.5 py-1.5 text-xs font-medium inline-flex items-center gap-1">
+                  <i data-lucide="arrow-left-right" class="w-3.5 h-3.5"></i>Swap
+                </button>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div class="flex items-center gap-2 surface-elevated rounded-xl p-2.5">
+                  <input type="color" id="fg-picker" value="${escapeHtml(state.contrast.fg)}" class="w-10 h-10 rounded cursor-pointer border-0 bg-transparent" aria-label="Foreground color picker" />
+                  <div class="flex-1 min-w-0">
+                    <div class="text-[10px] uppercase font-semibold text-muted-v">Foreground Text</div>
+                    <input type="text" id="fg-hex" value="${escapeHtml(state.contrast.fg)}" class="input-base rounded px-2 py-1 text-xs font-mono w-full mt-0.5" aria-label="Foreground hex" />
+                  </div>
+                </div>
+                <div class="flex items-center gap-2 surface-elevated rounded-xl p-2.5">
+                  <input type="color" id="bg-picker" value="${escapeHtml(state.contrast.bg)}" class="w-10 h-10 rounded cursor-pointer border-0 bg-transparent" aria-label="Background color picker" />
+                  <div class="flex-1 min-w-0">
+                    <div class="text-[10px] uppercase font-semibold text-muted-v">Background</div>
+                    <input type="text" id="bg-hex" value="${escapeHtml(state.contrast.bg)}" class="input-base rounded px-2 py-1 text-xs font-mono w-full mt-0.5" aria-label="Background hex" />
+                  </div>
+                </div>
+              </div>
+
+              <!-- Live Preview -->
+              <div id="wcag-preview" class="rounded-xl p-4 border border-subtle-v space-y-1.5" style="background:${escapeHtml(state.contrast.bg)}; color:${escapeHtml(state.contrast.fg)};">
+                <div class="text-lg font-bold">Live Contrast Preview (${ratio.toFixed(2)}:1)</div>
+                <p class="text-sm m-0 opacity-95">The quick brown fox jumps over the lazy developer console. Button text &amp; badges stay legible at 360px.</p>
+              </div>
+
+              <div class="flex flex-wrap gap-2">
+                <span class="badge ${aaNormal ? 'badge-success' : 'badge-danger'}">AA Normal (4.5:1): ${aaNormal ? 'PASS' : 'FAIL'}</span>
+                <span class="badge ${aaLarge ? 'badge-success' : 'badge-danger'}">AA Large (3:1): ${aaLarge ? 'PASS' : 'FAIL'}</span>
+                <span class="badge ${aaaNormal ? 'badge-success' : 'badge-warning'}">AAA Normal (7:1): ${aaaNormal ? 'PASS' : 'FAIL'}</span>
+                <span class="badge ${aaaLarge ? 'badge-success' : 'badge-warning'}">AAA Large (4.5:1): ${aaaLarge ? 'PASS' : 'FAIL'}</span>
+              </div>
+            </section>
+
+            <!-- Section Design Prompt Generator -->
+            <section class="surface-card rounded-2xl p-4 sm:p-5 space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <h2 class="text-base font-semibold text-primary-v">Section Design Prompt Generator</h2>
+                <button id="copy-dp-btn" class="btn-secondary rounded-lg px-3 py-1.5 text-xs font-medium inline-flex items-center gap-1.5">
+                  <i data-lucide="copy" class="w-3.5 h-3.5"></i>Copy
+                </button>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <select id="dp-section" class="input-base rounded-lg px-3 py-2 text-xs">
+                  ${['Dashboard KPI Grid', 'Hero Section', 'Data Table', 'Modal Form', 'Sidebar Navigation', 'Pricing Tier Grid', 'Webhook Inspector Panel'].map(s => `<option ${dp.section === s ? 'selected' : ''}>${s}</option>`).join('')}
+                </select>
+                <select id="dp-stack" class="input-base rounded-lg px-3 py-2 text-xs">
+                  ${['React + Tailwind', 'Next.js + Tailwind', 'HTML + CSS Variables', 'Flutter Material 3'].map(s => `<option ${dp.stack === s ? 'selected' : ''}>${s}</option>`).join('')}
+                </select>
+              </div>
+              <input id="dp-notes" value="${escapeHtml(dp.notes)}" placeholder="Optional brand/layout notes..." class="input-base rounded-lg px-3 py-2 text-xs w-full" />
+              <div class="flex items-center gap-4 text-xs text-secondary-v">
+                <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="dp-dual" ${dp.dualTheme ? 'checked' : ''} class="accent-blue-600" />Dual Theme</label>
+                <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="dp-mobile" ${dp.mobileFirst ? 'checked' : ''} class="accent-blue-600" />Mobile 360px+</label>
+              </div>
+              <pre class="terminal-shell rounded-xl p-3 text-[11px] whitespace-pre-wrap leading-relaxed max-h-44 overflow-auto">${escapeHtml(genPrompt)}</pre>
+            </section>
+          </div>
+        </div>
+      `;
+
+      container.querySelectorAll('[data-ui-chk]').forEach(cb => {
+        cb.addEventListener('change', () => { state.uiChecklist[cb.dataset.uiChk] = cb.checked; saveState(); renderModule(); });
+      });
+
+      const updateContrast = (fg, bg) => {
+        state.contrast.fg = fg;
+        state.contrast.bg = bg;
+        saveState();
+        renderModule();
+      };
+      container.querySelector('#fg-picker').addEventListener('input', e => updateContrast(e.target.value, state.contrast.bg));
+      container.querySelector('#bg-picker').addEventListener('input', e => updateContrast(state.contrast.fg, e.target.value));
+      container.querySelector('#fg-hex').addEventListener('change', e => { if (hexToRgb(e.target.value)) updateContrast(e.target.value, state.contrast.bg); });
+      container.querySelector('#bg-hex').addEventListener('change', e => { if (hexToRgb(e.target.value)) updateContrast(state.contrast.fg, e.target.value); });
+      container.querySelector('#swap-contrast-btn').addEventListener('click', () => updateContrast(state.contrast.bg, state.contrast.fg));
+
+      container.querySelector('#dp-section').addEventListener('change', e => { dp.section = e.target.value; saveState(); renderModule(); });
+      container.querySelector('#dp-stack').addEventListener('change', e => { dp.stack = e.target.value; saveState(); renderModule(); });
+      container.querySelector('#dp-notes').addEventListener('change', e => { dp.notes = e.target.value; saveState(); renderModule(); });
+      container.querySelector('#dp-dual').addEventListener('change', e => { dp.dualTheme = e.target.checked; saveState(); renderModule(); });
+      container.querySelector('#dp-mobile').addEventListener('change', e => { dp.mobileFirst = e.target.checked; saveState(); renderModule(); });
+      container.querySelector('#copy-dp-btn').addEventListener('click', () => copyText(genPrompt, 'Design prompt copied'));
+    }
+
+    // ---------------------------------------------------------
+    // MODULE 6: Gateway Route Generator (api.bssgroupbd.com)
+    // ---------------------------------------------------------
+    function generateCloudflareWorkerCode() {
+      const active = state.projects.filter(p => !p.archived);
+      const routeEntries = active.map(p => {
+        const key = p.slug.toUpperCase().replace(/[^A-Z0-9]/g, '_');
+        return `  "${p.slug}": {\n    verifyTokenEnv: "${key}_VERIFY_TOKEN",\n    secretEnv: "${key}_WEBHOOK_SECRET",\n    targetUrlEnv: "${key}_TARGET_URL"\n  }`;
+      }).join(',\n');
+
+      return `/**
+ * BSSShell Auto-Generated Multi-Project Cloudflare Worker
+ * Domain: https://api.bssgroupbd.com
+ * Projects included (${active.length}): ${active.map(p => p.slug).join(', ')}
+ *
+ * Routes:
+ *   GET  /health
+ *   GET  /<slug>/webhook?hub.mode=subscribe&hub.verify_token=...&hub.challenge=...
+ *   POST /<slug>/webhook   (header: x-webhook-secret)
+ *   POST /errors
+ */
+
+const PROJECT_ROUTES = {
+${routeEntries}
+};
+
+function corsHeaders(request) {
+  const origin = request.headers.get("Origin") || "*";
+  return {
+    "Access-Control-Allow-Origin": origin,
+    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization, x-webhook-secret",
+    "Access-Control-Max-Age": "86400",
+    "Vary": "Origin"
+  };
+}
+
+function jsonResponse(body, status, request) {
+  return new Response(JSON.stringify(body, null, 2), {
+    status,
+    headers: { "Content-Type": "application/json", ...corsHeaders(request) }
+  });
+}
+
+export default {
+  async fetch(request, env, ctx) {
+    const url = new URL(request.url);
+    const path = url.pathname.replace(/\\/+$/, "") || "/";
+
+    // Full CORS preflight support
+    if (request.method === "OPTIONS") {
+      return new Response(null, { status: 204, headers: corsHeaders(request) });
+    }
+
+    // Health check endpoint
+    if (path === "/health" && request.method === "GET") {
+      return jsonResponse({
+        ok: true,
+        gateway: "api.bssgroupbd.com",
+        projects: Object.keys(PROJECT_ROUTES),
+        timestamp: new Date().toISOString()
+      }, 200, request);
+    }
+
+    // Central error collector endpoint
+    if (path === "/errors" && request.method === "POST") {
+      try {
+        const errPayload = await request.json();
+        console.error("[BSS-ERRORS]", JSON.stringify(errPayload));
+        return jsonResponse({ ok: true, logged: true }, 202, request);
+      } catch (e) {
+        return jsonResponse({ ok: false, error: "Invalid error JSON" }, 400, request);
+      }
+    }
+
+    // Dynamic /<slug>/webhook routing
+    const match = path.match(/^\\/([a-z0-9-]+)\\/webhook$/i);
+    if (match) {
+      const slug = match[1].toLowerCase();
+      const route = PROJECT_ROUTES[slug];
+      if (!route) {
+        return jsonResponse({ ok: false, error: \`Unknown project slug: \${slug}\` }, 404, request);
+      }
+
+      // GET verification challenge (Meta / WhatsApp / custom)
+      if (request.method === "GET") {
+        const token = url.searchParams.get("hub.verify_token");
+        const challenge = url.searchParams.get("hub.challenge") || "ok";
+        const expected = env[route.verifyTokenEnv];
+        if (!expected) {
+          return jsonResponse({ ok: false, error: \`Missing env var \${route.verifyTokenEnv}\` }, 500, request);
+        }
+        if (token === expected) {
+          return new Response(challenge, { status: 200, headers: corsHeaders(request) });
+        }
+        return jsonResponse({ ok: false, error: "Invalid hub.verify_token" }, 403, request);
+      }
+
+      // POST webhook forwarding
+      if (request.method === "POST") {
+        const expectedSecret = env[route.secretEnv];
+        const receivedSecret = request.headers.get("x-webhook-secret");
+        if (expectedSecret && receivedSecret !== expectedSecret) {
+          return jsonResponse({ ok: false, error: "Unauthorized: invalid x-webhook-secret" }, 401, request);
+        }
+
+        const rawBody = await request.text();
+        const targetUrl = env[route.targetUrlEnv];
+        if (!targetUrl) {
+          return jsonResponse({
+            ok: true,
+            received: true,
+            slug,
+            note: \`Set \${route.targetUrlEnv} to enable upstream forwarding.\`
+          }, 200, request);
+        }
+
+        try {
+          const upstream = await fetch(targetUrl, {
+            method: "POST",
+            headers: {
+              "Content-Type": request.headers.get("Content-Type") || "application/json",
+              "x-bss-project": slug
+            },
+            body: rawBody
+          });
+          const upstreamText = await upstream.text();
+          return jsonResponse({
+            ok: upstream.ok,
+            slug,
+            upstreamStatus: upstream.status,
+            upstreamBody: upstreamText.slice(0, 1000)
+          }, upstream.status, request);
+        } catch (err) {
+          return jsonResponse({ ok: false, slug, error: "Upstream forward failed", detail: err.message }, 502, request);
+        }
+      }
+    }
+
+    return jsonResponse({ ok: false, error: "Route not found" }, 404, request);
+  }
+};
+`;
+    }
+
+    function generateVercelWebhookCode() {
+      const p = getActiveProject();
+      const slug = p?.slug || 'bss';
+      const key = slug.toUpperCase().replace(/[^A-Z0-9]/g, '_');
+      return `// Vercel Serverless Template: api/webhook.js
+// Project: ${p?.name || 'BSS Project'} (slug: ${slug})
+// Gateway: https://api.bssgroupbd.com/${slug}/webhook
+
+export default async function handler(req, res) {
+  const origin = req.headers.origin || "*";
+  res.setHeader("Access-Control-Allow-Origin", origin);
+  res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization, x-webhook-secret");
+
+  if (req.method === "OPTIONS") {
+    return res.status(204).end();
+  }
+
+  // GET hub.verify_token verification
+  if (req.method === "GET") {
+    const token = req.query["hub.verify_token"];
+    const challenge = req.query["hub.challenge"] || "ok";
+    const expected = process.env.${key}_VERIFY_TOKEN;
+    if (!expected) {
+      return res.status(500).json({ ok: false, error: "Missing ${key}_VERIFY_TOKEN env var" });
+    }
+    if (token === expected) {
+      return res.status(200).send(String(challenge));
+    }
+    return res.status(403).json({ ok: false, error: "Invalid hub.verify_token" });
+  }
+
+  // POST webhook receiver & optional forwarder
+  if (req.method === "POST") {
+    const expectedSecret = process.env.${key}_WEBHOOK_SECRET;
+    const incomingSecret = req.headers["x-webhook-secret"];
+    if (expectedSecret && incomingSecret !== expectedSecret) {
+      return res.status(401).json({ ok: false, error: "Invalid x-webhook-secret" });
+    }
+
+    const targetUrl = process.env.${key}_TARGET_URL;
+    if (!targetUrl) {
+      return res.status(200).json({ ok: true, slug: "${slug}", received: true, forwarded: false });
+    }
+
+    try {
+      const upstream = await fetch(targetUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-bss-project": "${slug}" },
+        body: JSON.stringify(req.body)
+      });
+      const text = await upstream.text();
+      return res.status(upstream.status).json({ ok: upstream.ok, upstreamStatus: upstream.status, body: text.slice(0, 1000) });
+    } catch (err) {
+      return res.status(502).json({ ok: false, error: "Upstream forwarding failed", detail: err.message });
+    }
+  }
+
+  return res.status(405).json({ ok: false, error: "Method not allowed" });
+}
+`;
+    }
+
+    function renderGateway(container) {
+      const active = state.projects.filter(p => !p.archived);
+      const envRows = [];
+      active.forEach(p => {
+        const key = p.slug.toUpperCase().replace(/[^A-Z0-9]/g, '_');
+        envRows.push({ project: p.name, slug: p.slug, name: `${key}_VERIFY_TOKEN`, purpose: 'GET hub.verify_token challenge validation' });
+        envRows.push({ project: p.name, slug: p.slug, name: `${key}_WEBHOOK_SECRET`, purpose: 'POST x-webhook-secret header verification' });
+        envRows.push({ project: p.name, slug: p.slug, name: `${key}_TARGET_URL`, purpose: 'Upstream ERP / backend forwarding URL' });
+      });
+
+      const workerCode = generateCloudflareWorkerCode();
+      const vercelCode = generateVercelWebhookCode();
+      const envExample = envRows.map(r => `${r.name}=`).join('\n');
+
+      container.innerHTML = `
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-primary-v">Gateway Route Generator</h1>
+            <p class="text-sm text-secondary-v">Auto-synced for all ${active.length} active project${active.length === 1 ? '' : 's'} on <code class="font-mono text-xs px-1.5 py-0.5 rounded bg-elevated-v">api.bssgroupbd.com</code>.</p>
+          </div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <button id="gw-copy-btn" class="btn-secondary rounded-lg px-3 py-2 text-xs sm:text-sm font-medium inline-flex items-center gap-1.5">
+              <i data-lucide="copy" class="w-4 h-4"></i>Copy
+            </button>
+            <button id="gw-dl-btn" class="btn-primary rounded-lg px-3 py-2 text-xs sm:text-sm font-medium inline-flex items-center gap-1.5">
+              <i data-lucide="download" class="w-4 h-4"></i>Download
+            </button>
+          </div>
+        </div>
+
+        <div class="inline-flex rounded-xl p-1 bg-elevated-v border border-subtle-v flex-wrap gap-1">
+          <button data-gw-tab="worker" class="px-3 py-1.5 rounded-lg text-xs font-medium transition ${state.gatewayTab === 'worker' ? 'bg-surface-v text-primary-v shadow-sm' : 'text-secondary-v'}">Cloudflare worker.js</button>
+          <button data-gw-tab="vercel" class="px-3 py-1.5 rounded-lg text-xs font-medium transition ${state.gatewayTab === 'vercel' ? 'bg-surface-v text-primary-v shadow-sm' : 'text-secondary-v'}">Vercel api/webhook.js</button>
+          <button data-gw-tab="env" class="px-3 py-1.5 rounded-lg text-xs font-medium transition ${state.gatewayTab === 'env' ? 'bg-surface-v text-primary-v shadow-sm' : 'text-secondary-v'}">Environment Variables Checklist</button>
+        </div>
+
+        ${state.gatewayTab === 'worker' ? `
+          <div class="terminal-shell rounded-2xl overflow-hidden">
+            <div class="terminal-header px-4 py-2.5 flex items-center justify-between text-xs text-slate-300 font-mono">
+              <span>worker.js — Multi-Project Router</span>
+              <span class="badge badge-success">CORS + OPTIONS Ready</span>
+            </div>
+            <pre class="p-4 text-[11px] leading-relaxed overflow-x-auto max-h-[560px]">${escapeHtml(workerCode)}</pre>
+          </div>
+        ` : state.gatewayTab === 'vercel' ? `
+          <div class="terminal-shell rounded-2xl overflow-hidden">
+            <div class="terminal-header px-4 py-2.5 flex items-center justify-between text-xs text-slate-300 font-mono">
+              <span>api/webhook.js — ${escapeHtml(getActiveProject()?.name || 'Active Project')}</span>
+              <span class="badge badge-info">Serverless</span>
+            </div>
+            <pre class="p-4 text-[11px] leading-relaxed overflow-x-auto max-h-[560px]">${escapeHtml(vercelCode)}</pre>
+          </div>
+        ` : `
+          <div class="surface-card rounded-2xl overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs">
+                <thead class="bg-elevated-v text-muted-v border-b border-subtle-v">
+                  <tr>
+                    <th class="px-4 py-3 font-semibold">Set</th>
+                    <th class="px-4 py-3 font-semibold">Project</th>
+                    <th class="px-4 py-3 font-semibold">Variable Name</th>
+                    <th class="px-4 py-3 font-semibold">Purpose</th>
+                    <th class="px-4 py-3 font-semibold text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y border-subtle-v">
+                  ${envRows.map(r => `
+                    <tr class="hover:bg-elevated-v/60">
+                      <td class="px-4 py-3"><input type="checkbox" data-env-chk="${escapeHtml(r.name)}" ${state.envChecked[r.name] ? 'checked' : ''} class="w-4 h-4 accent-blue-600" aria-label="Mark ${escapeHtml(r.name)} configured" /></td>
+                      <td class="px-4 py-3 text-primary-v font-medium">${escapeHtml(r.project)}</td>
+                      <td class="px-4 py-3 font-mono font-semibold text-primary-v">${escapeHtml(r.name)}</td>
+                      <td class="px-4 py-3 text-secondary-v">${escapeHtml(r.purpose)}</td>
+                      <td class="px-4 py-3 text-right"><button data-copy-env="${escapeHtml(r.name)}" class="btn-ghost p-1.5 rounded" aria-label="Copy ${escapeHtml(r.name)}"><i data-lucide="copy" class="w-3.5 h-3.5"></i></button></td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `}
+      `;
+
+      container.querySelectorAll('[data-gw-tab]').forEach(b => b.addEventListener('click', () => { state.gatewayTab = b.dataset.gwTab; saveState(); renderModule(); }));
+      container.querySelectorAll('[data-env-chk]').forEach(cb => cb.addEventListener('change', () => { state.envChecked[cb.dataset.envChk] = cb.checked; saveState(); }));
+      container.querySelectorAll('[data-copy-env]').forEach(b => b.addEventListener('click', () => copyText(b.dataset.copyEnv, 'Variable name copied')));
+
+      container.querySelector('#gw-copy-btn').addEventListener('click', () => {
+        const text = state.gatewayTab === 'worker' ? workerCode : state.gatewayTab === 'vercel' ? vercelCode : envExample;
+        copyText(text, 'Code copied to clipboard');
+      });
+      container.querySelector('#gw-dl-btn').addEventListener('click', () => {
+        if (state.gatewayTab === 'worker') downloadFile('worker.js', workerCode, 'text/javascript');
+        else if (state.gatewayTab === 'vercel') downloadFile('api-webhook.js', vercelCode, 'text/javascript');
+        else downloadFile('.env.example', envExample, 'text/plain');
+      });
+    }
+
+    // ---------------------------------------------------------
+    // MODULE 7: Release Gate & Rollback Tracker
+    // ---------------------------------------------------------
+    const GATE_ITEMS = [
+      ['themeParity', 'Light & Dark mode verified'],
+      ['mobile360', 'Mobile 360px+ layout clean (no overflow)'],
+      ['authLogin', 'Auth / Login & token flow tested'],
+      ['corsVerified', 'CORS & OPTIONS preflight verified'],
+      ['pagespeed', 'PageSpeed CLS / LCP checks passed'],
+      ['errorsClean', 'Live Error Inbox triaged / clean'],
+      ['secretsInEnv', 'Live secrets stored in Cloudflare/Vercel env vars']
+    ];
+
+    function renderRelease(container) {
+      const p = getActiveProject();
+      if (!p) { container.innerHTML = '<div class="surface-card rounded-xl p-6 text-sm text-secondary-v">Select or create a project first.</div>'; return; }
+      const gate = ensureReleaseGate(p.id);
+      const done = GATE_ITEMS.filter(([k]) => !!gate.checklist[k]).length;
+      const ready = done === GATE_ITEMS.length;
+      const pct = Math.round((done / GATE_ITEMS.length) * 100);
+
+      container.innerHTML = `
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-primary-v">Release Gate &amp; Rollback — ${escapeHtml(p.name)}</h1>
+            <p class="text-sm text-secondary-v">Pre-deploy QA gate, deploy note log, and rollback playbook persisted per project.</p>
+          </div>
+          <span class="badge ${ready ? 'badge-success' : 'badge-warning'} px-3 py-1.5 text-xs">${ready ? 'READY TO DEPLOY' : `BLOCKED (${done}/${GATE_ITEMS.length})`}</span>
+        </div>
+
+        <div class="grid grid-cols-1 xl:grid-cols-12 gap-4">
+          <section class="xl:col-span-5 surface-card rounded-2xl p-4 sm:p-5 space-y-4">
+            <div class="flex items-center justify-between">
+              <h2 class="text-base font-semibold text-primary-v">Pre-Deploy QA Checklist</h2>
+              <span class="text-xs font-mono text-muted-v">${pct}%</span>
+            </div>
+            <div class="w-full h-2 rounded-full bg-elevated-v overflow-hidden">
+              <div class="h-full rounded-full transition-all" style="width:${pct}%; background:${ready ? 'var(--success)' : 'var(--warning)'};"></div>
+            </div>
+            <div class="space-y-2">
+              ${GATE_ITEMS.map(([k, label]) => `
+                <label class="flex items-center gap-3 p-2.5 rounded-xl surface-elevated cursor-pointer">
+                  <input type="checkbox" data-gate-chk="${k}" ${gate.checklist[k] ? 'checked' : ''} class="w-4 h-4 accent-blue-600 shrink-0" />
+                  <span class="text-sm text-primary-v ${gate.checklist[k] ? 'line-through opacity-70' : ''}">${escapeHtml(label)}</span>
+                </label>
+              `).join('')}
+            </div>
+
+            <div class="pt-3 border-t border-subtle-v space-y-2">
+              <label for="rollback-notes-ta" class="text-xs font-semibold text-secondary-v">Rollback Playbook &amp; Notes</label>
+              <textarea id="rollback-notes-ta" rows="4" placeholder="Record last known-good commit SHA, Vercel deployment ID, or Cloudflare Worker version..." class="input-base rounded-xl px-3 py-2.5 text-xs w-full">${escapeHtml(gate.rollbackNotes || '')}</textarea>
+            </div>
+          </section>
+
+          <section class="xl:col-span-7 surface-card rounded-2xl p-4 sm:p-5 space-y-4">
+            <h2 class="text-base font-semibold text-primary-v">Deploy Note Log</h2>
+            <form id="deploy-log-form" class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+              <input name="tag" required placeholder="v2.1.0 / SHA" class="input-base rounded-lg px-3 py-2 text-xs font-mono sm:col-span-3" />
+              <select name="target" class="input-base rounded-lg px-3 py-2 text-xs sm:col-span-3">
+                <option>Cloudflare Worker</option>
+                <option>Vercel</option>
+                <option>GitHub Release</option>
+              </select>
+              <input name="note" required placeholder="Short deploy summary..." class="input-base rounded-lg px-3 py-2 text-xs sm:col-span-4" />
+              <button type="submit" class="btn-primary rounded-lg px-3 py-2 text-xs font-medium sm:col-span-2">Log</button>
+            </form>
+
+            <div class="space-y-2">
+              ${gate.deploys.length ? gate.deploys.map(dep => `
+                <div class="surface-elevated rounded-xl p-3.5 flex items-start justify-between gap-3">
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <span class="font-mono text-xs font-bold text-primary-v">${escapeHtml(dep.tag)}</span>
+                      <span class="badge badge-info">${escapeHtml(dep.target)}</span>
+                      ${dep.rolledBack ? `<span class="badge badge-danger">Rolled Back</span>` : `<span class="badge badge-success">Active</span>`}
+                      <span class="text-[11px] text-muted-v">${escapeHtml(fmtDateTime(dep.ts))}</span>
+                    </div>
+                    <p class="text-xs text-secondary-v mt-1">${escapeHtml(dep.note)}</p>
+                  </div>
+                  <div class="flex items-center gap-1 shrink-0">
+                    <button data-dep-rb="${escapeHtml(dep.id)}" class="btn-secondary rounded px-2 py-1 text-[11px]">${dep.rolledBack ? 'Restore' : 'Rollback'}</button>
+                    <button data-dep-del="${escapeHtml(dep.id)}" class="btn-ghost p-1 rounded text-muted-v hover:text-rose-500" aria-label="Delete deploy note"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                  </div>
+                </div>
+              `).join('') : `<div class="text-xs text-muted-v py-4 text-center">No deploy notes logged yet for ${escapeHtml(p.name)}.</div>`}
+            </div>
+          </section>
+        </div>
+      `;
+
+      container.querySelectorAll('[data-gate-chk]').forEach(cb => {
+        cb.addEventListener('change', () => { gate.checklist[cb.dataset.gateChk] = cb.checked; saveState(); renderModule(); });
+      });
+      container.querySelector('#rollback-notes-ta').addEventListener('input', e => {
+        gate.rollbackNotes = e.target.value;
+        saveState();
+      });
+      container.querySelector('#deploy-log-form').addEventListener('submit', e => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        gate.deploys.unshift({
+          id: uid('dep'),
+          tag: String(fd.get('tag')).trim(),
+          target: String(fd.get('target')),
+          note: String(fd.get('note')).trim(),
+          ts: new Date().toISOString(),
+          rolledBack: false
+        });
+        saveState();
+        renderModule();
+        showToast('Deploy note logged', 'success');
+      });
+      container.querySelectorAll('[data-dep-rb]').forEach(b => {
+        b.addEventListener('click', () => {
+          const d = gate.deploys.find(x => x.id === b.dataset.depRb);
+          if (d) { d.rolledBack = !d.rolledBack; saveState(); renderModule(); }
+        });
+      });
+      container.querySelectorAll('[data-dep-del]').forEach(b => {
+        b.addEventListener('click', () => {
+          gate.deploys = gate.deploys.filter(x => x.id !== b.dataset.depDel);
+          saveState();
+          renderModule();
+        });
+      });
+    }
+
+    // ---------------------------------------------------------
+    // MODULE 8: Request History & Monitoring
+    // ---------------------------------------------------------
+    function renderHistory(container) {
+      const filtered = state.requestHistory.filter(r => {
+        if (historyProjectFilter !== 'all' && r.projectId !== historyProjectFilter) return false;
+        if (historyStatusFilter === '2xx' && !(r.status >= 200 && r.status < 300)) return false;
+        if (historyStatusFilter === 'err' && (r.status >= 200 && r.status < 300)) return false;
+        if (historyStatusFilter === 'sim' && r.mode !== 'SIM') return false;
+        if (searchFilterText && !(r.url.toLowerCase().includes(searchFilterText) || String(r.status).includes(searchFilterText))) return false;
+        return true;
+      });
+
+      const statusClass = s => s >= 200 && s < 300 ? 'badge-success' : s === 0 || s >= 500 ? 'badge-danger' : 'badge-warning';
+
+      container.innerHTML = `
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-primary-v">Request History &amp; Monitoring</h1>
+            <p class="text-sm text-secondary-v">Persisted log of webhook &amp; API tests with payload preview and one-click replay.</p>
+          </div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <button id="hist-export-btn" class="btn-secondary rounded-lg px-3 py-2 text-xs sm:text-sm font-medium inline-flex items-center gap-1.5">
+              <i data-lucide="download" class="w-4 h-4"></i>Export JSON
+            </button>
+            <button id="hist-clear-btn" class="btn-danger rounded-lg px-3 py-2 text-xs sm:text-sm font-medium">Clear History</button>
+          </div>
+        </div>
+
+        <div class="surface-card rounded-xl p-3 flex flex-wrap items-center gap-2 justify-between">
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="hist-proj-sel" class="input-base rounded-lg px-2.5 py-1.5 text-xs">
+              <option value="all">All Projects</option>
+              ${state.projects.map(p => `<option value="${escapeHtml(p.id)}" ${historyProjectFilter === p.id ? 'selected' : ''}>${escapeHtml(p.name)}</option>`).join('')}
+            </select>
+            <select id="hist-status-sel" class="input-base rounded-lg px-2.5 py-1.5 text-xs">
+              <option value="all" ${historyStatusFilter === 'all' ? 'selected' : ''}>All Statuses</option>
+              <option value="2xx" ${historyStatusFilter === '2xx' ? 'selected' : ''}>2xx Success</option>
+              <option value="err" ${historyStatusFilter === 'err' ? 'selected' : ''}>4xx / 5xx / Network</option>
+              <option value="sim" ${historyStatusFilter === 'sim' ? 'selected' : ''}>Simulated Only</option>
+            </select>
+          </div>
+          <span class="text-xs text-muted-v">${filtered.length} request${filtered.length === 1 ? '' : 's'}</span>
+        </div>
+
+        <div class="surface-card rounded-2xl overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-elevated-v text-muted-v border-b border-subtle-v">
+                <tr>
+                  <th class="px-4 py-3 font-semibold">Time</th>
+                  <th class="px-4 py-3 font-semibold">Project</th>
+                  <th class="px-4 py-3 font-semibold">Method</th>
+                  <th class="px-4 py-3 font-semibold">Endpoint</th>
+                  <th class="px-4 py-3 font-semibold">Status</th>
+                  <th class="px-4 py-3 font-semibold">Latency</th>
+                  <th class="px-4 py-3 font-semibold text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y border-subtle-v">
+                ${filtered.length ? filtered.map(r => {
+                  const proj = getProjectById(r.projectId);
+                  return `
+                    <tr class="hover:bg-elevated-v/60">
+                      <td class="px-4 py-3 text-muted-v whitespace-nowrap">${escapeHtml(fmtDateTime(r.ts))}</td>
+                      <td class="px-4 py-3"><span class="badge badge-neutral">${escapeHtml(proj?.slug || 'core')}</span></td>
+                      <td class="px-4 py-3 font-mono font-semibold text-primary-v">${escapeHtml(r.method)}</td>
+                      <td class="px-4 py-3 font-mono text-secondary-v max-w-[260px] truncate" title="${escapeHtml(r.url)}">${escapeHtml(r.url)}</td>
+                      <td class="px-4 py-3"><span class="badge ${statusClass(r.status)}">${r.status === 0 ? 'ERR' : r.status} · ${escapeHtml(r.mode)}</span></td>
+                      <td class="px-4 py-3 font-mono text-primary-v whitespace-nowrap">${r.latencyMs}ms</td>
+                      <td class="px-4 py-3 text-right whitespace-nowrap space-x-1">
+                        <button data-hist-view="${escapeHtml(r.id)}" class="btn-secondary rounded px-2 py-1 text-[11px]">Inspect</button>
+                        <button data-hist-replay="${escapeHtml(r.id)}" class="btn-primary rounded px-2 py-1 text-[11px]">Replay</button>
+                      </td>
+                    </tr>
+                  `;
+                }).join('') : `<tr><td colspan="7" class="px-4 py-8 text-center text-muted-v">No logged requests match the selected filters.</td></tr>`}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+
+      container.querySelector('#hist-proj-sel').addEventListener('change', e => { historyProjectFilter = e.target.value; renderModule(); });
+      container.querySelector('#hist-status-sel').addEventListener('change', e => { historyStatusFilter = e.target.value; renderModule(); });
+      container.querySelector('#hist-export-btn').addEventListener('click', () => downloadFile('bssshell-request-history.json', JSON.stringify(state.requestHistory, null, 2), 'application/json'));
+      container.querySelector('#hist-clear-btn').addEventListener('click', () => {
+        state.requestHistory = [];
+        saveState();
+        renderModule();
+        showToast('Request history cleared', 'info');
+      });
+
+      container.querySelectorAll('[data-hist-view]').forEach(b => {
+        b.addEventListener('click', () => {
+          const r = state.requestHistory.find(x => x.id === b.dataset.histView);
+          if (!r) return;
+          openModal({
+            title: `${r.method} ${r.url} (${r.status || 'ERR'})`,
+            maxWidth: 'max-w-2xl',
+            bodyHtml: `
+              <div class="flex flex-wrap gap-2 text-xs">
+                <span class="badge ${statusClass(r.status)}">Status: ${r.status || 'NETWORK/CORS'}</span>
+                <span class="badge badge-neutral">Latency: ${r.latencyMs}ms</span>
+                <span class="badge badge-neutral">Mode: ${escapeHtml(r.mode)}</span>
+                <span class="badge badge-neutral">${escapeHtml(fmtDateTime(r.ts))}</span>
+              </div>
+              <div>
+                <div class="text-xs font-semibold text-secondary-v mb-1">Request Headers (masked)</div>
+                <pre class="terminal-shell rounded-xl p-3 text-[11px] overflow-x-auto">${escapeHtml(JSON.stringify(r.headers || {}, null, 2))}</pre>
+              </div>
+              ${r.payload ? `
+                <div>
+                  <div class="text-xs font-semibold text-secondary-v mb-1">Request Payload</div>
+                  <pre class="terminal-shell rounded-xl p-3 text-[11px] overflow-x-auto">${escapeHtml(r.payload)}</pre>
+                </div>
+              ` : ''}
+              <div>
+                <div class="text-xs font-semibold text-secondary-v mb-1">Response / Diagnostic</div>
+                <pre class="terminal-shell rounded-xl p-3 text-[11px] overflow-x-auto max-h-60">${escapeHtml(r.response || '')}</pre>
+              </div>
+            `,
+            footerHtml: `
+              <button type="button" class="btn-secondary rounded-lg px-4 py-2 text-sm" data-close-modal>Close</button>
+              <button type="button" id="modal-replay-btn" class="btn-primary rounded-lg px-4 py-2 text-sm font-medium">Replay Request</button>
+            `,
+            onMount: card => {
+              card.querySelector('#modal-replay-btn').addEventListener('click', async () => {
+                closeModal();
+                await executeRequest({ project: getProjectById(r.projectId) || getActiveProject(), method: r.method, url: r.url, headers: r.headers || {}, payload: r.payload, simulate: r.mode === 'SIM', label: 'Replay' });
+                syncHeader();
+                renderModule();
+              });
+            }
+          });
+        });
+      });
+
+      container.querySelectorAll('[data-hist-replay]').forEach(b => {
+        b.addEventListener('click', async () => {
+          const r = state.requestHistory.find(x => x.id === b.dataset.histReplay);
+          if (!r) return;
+          await executeRequest({ project: getProjectById(r.projectId) || getActiveProject(), method: r.method, url: r.url, headers: r.headers || {}, payload: r.payload, simulate: r.mode === 'SIM', label: 'Replay' });
+          syncHeader();
+          renderModule();
+          showToast('Request replayed', 'success');
+        });
+      });
+    }
+
+    // Master Module Router
+    function renderModule() {
+      const container = document.getElementById('module-view');
+      switch (state.activeModule) {
+        case 'overview': renderOverview(container); break;
+        case 'terminal': renderTerminal(container); break;
+        case 'errors': renderErrors(container); break;
+        case 'advisor': renderAdvisor(container); break;
+        case 'uiux': renderUIUX(container); break;
+        case 'gateway': renderGateway(container); break;
+        case 'release': renderRelease(container); break;
+        case 'history': renderHistory(container); break;
+        default: renderOverview(container);
+      }
+      if (window.lucide) lucide.createIcons();
+    }
+
+    // Boot
+    applyTheme();
+    syncHeader();
+    renderModule();
+  })();
+  </script>
+</body>
+</html>
