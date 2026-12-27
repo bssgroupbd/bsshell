@@ -1,7 +1,13 @@
 import { useState } from 'react';
-import { Download } from 'lucide-react';
+import { Download, RotateCcw } from 'lucide-react';
 import type { Project, RequestRecord } from '../types';
 import { downloadTextFile, fmtDateTime } from '../utils/formatters';
+import {
+  computeHistoryMethodCounts,
+  filterRequestHistory,
+  HISTORY_HTTP_METHODS,
+  type HistoryMethodFilter,
+} from '../utils/historyFilter';
 import { Modal } from './Modal';
 
 interface HistoryViewProps {
@@ -13,20 +19,41 @@ interface HistoryViewProps {
   onToast: (message: string, type: 'success' | 'error' | 'warning' | 'info') => void;
 }
 
+const METHOD_PILL_ACTIVE: Record<HistoryMethodFilter, string> = {
+  ALL: 'bg-[var(--bg-surface)] text-[var(--text-primary)] border-[var(--border-strong)] shadow-sm',
+  GET: 'bg-[var(--info-soft)] text-[var(--info)] border-[var(--info)]/35',
+  POST: 'bg-[var(--success-soft)] text-[var(--success)] border-[var(--success)]/35',
+  PUT: 'bg-[var(--warning-soft)] text-[var(--warning)] border-[var(--warning)]/35',
+  DELETE: 'bg-[var(--danger-soft)] text-[var(--danger)] border-[var(--danger)]/35',
+};
+
+const METHOD_TEXT_COLOR: Record<string, string> = {
+  GET: 'var(--info)',
+  POST: 'var(--success)',
+  PUT: 'var(--warning)',
+  DELETE: 'var(--danger)',
+};
+
 export function HistoryView({ history, projects, searchFilter, onClear, onReplay, onToast }: HistoryViewProps) {
   const [projectFilter, setProjectFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [methodFilter, setMethodFilter] = useState<HistoryMethodFilter>('ALL');
   const [inspected, setInspected] = useState<RequestRecord | null>(null);
 
-  const q = searchFilter.trim().toLowerCase();
-  const filtered = history.filter(r => {
-    if (projectFilter !== 'all' && r.projectId !== projectFilter) return false;
-    if (statusFilter === '2xx' && !(r.status >= 200 && r.status < 300)) return false;
-    if (statusFilter === 'err' && r.status >= 200 && r.status < 300) return false;
-    if (statusFilter === 'sim' && r.mode !== 'SIM') return false;
-    if (q && !(r.url.toLowerCase().includes(q) || String(r.status).includes(q))) return false;
-    return true;
+  const methodCounts = computeHistoryMethodCounts(history, {
+    projectFilter,
+    statusFilter,
+    searchQuery: searchFilter,
   });
+
+  const filtered = filterRequestHistory(history, {
+    projectFilter,
+    statusFilter,
+    methodFilter,
+    searchQuery: searchFilter,
+  });
+
+  const hasActiveFilters = projectFilter !== 'all' || statusFilter !== 'all' || methodFilter !== 'ALL';
 
   const statusColor = (s: number) =>
     s >= 200 && s < 300 ? 'var(--success)' : s === 0 || s >= 500 ? 'var(--danger)' : 'var(--warning)';
@@ -35,6 +62,14 @@ export function HistoryView({ history, projects, searchFilter, onClear, onReplay
     downloadTextFile('bssshell-request-history.json', JSON.stringify(history, null, 2), 'application/json');
     onToast('Request history exported', 'success');
   };
+
+  const handleResetFilters = () => {
+    setProjectFilter('all');
+    setStatusFilter('all');
+    setMethodFilter('ALL');
+  };
+
+  const methodPills: HistoryMethodFilter[] = ['ALL', ...HISTORY_HTTP_METHODS];
 
   return (
     <div className="space-y-5">
@@ -66,36 +101,81 @@ export function HistoryView({ history, projects, searchFilter, onClear, onReplay
         </div>
       </div>
 
-      <div className="surface-card rounded-xl p-3 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <select
-            aria-label="Filter history by project"
-            value={projectFilter}
-            onChange={e => setProjectFilter(e.target.value)}
-            className="input-base rounded-lg px-2.5 py-1.5 text-xs"
-          >
-            <option value="all">All projects</option>
-            {projects.map(p => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
-          <select
-            aria-label="Filter history by status"
-            value={statusFilter}
-            onChange={e => setStatusFilter(e.target.value)}
-            className="input-base rounded-lg px-2.5 py-1.5 text-xs"
-          >
-            <option value="all">All statuses</option>
-            <option value="2xx">2xx success</option>
-            <option value="err">4xx / 5xx / network</option>
-            <option value="sim">Simulated only</option>
-          </select>
+      <div className="surface-card rounded-xl p-3 space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              aria-label="Filter history by project"
+              value={projectFilter}
+              onChange={e => setProjectFilter(e.target.value)}
+              className="input-base rounded-lg px-2.5 py-1.5 text-xs"
+            >
+              <option value="all">All projects</option>
+              {projects.map(p => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label="Filter history by status"
+              value={statusFilter}
+              onChange={e => setStatusFilter(e.target.value)}
+              className="input-base rounded-lg px-2.5 py-1.5 text-xs"
+            >
+              <option value="all">All statuses</option>
+              <option value="2xx">2xx success</option>
+              <option value="err">4xx / 5xx / network</option>
+              <option value="sim">Simulated only</option>
+            </select>
+          </div>
+          <span className="text-xs text-[var(--text-muted)] tabular-nums">
+            {filtered.length} request{filtered.length === 1 ? '' : 's'}
+          </span>
         </div>
-        <span className="text-xs text-[var(--text-muted)] tabular-nums">
-          {filtered.length} request{filtered.length === 1 ? '' : 's'}
-        </span>
+
+        {/* HTTP Method Filter Pills */}
+        <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-[var(--border-subtle)]">
+          <span className="text-[11px] font-medium text-[var(--text-muted)] mr-1">Method</span>
+          <div
+            className="flex flex-wrap items-center gap-1.5"
+            role="group"
+            aria-label="Filter history by HTTP method"
+          >
+            {methodPills.map(method => {
+              const active = methodFilter === method;
+              const count = methodCounts[method];
+              const label = method === 'ALL' ? 'All' : method;
+              return (
+                <button
+                  key={method}
+                  type="button"
+                  aria-pressed={active}
+                  data-testid={`history-method-pill-${method.toLowerCase()}`}
+                  onClick={() => setMethodFilter(active && method !== 'ALL' ? 'ALL' : method)}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-semibold font-mono-tabular transition-colors whitespace-nowrap ${
+                    active
+                      ? METHOD_PILL_ACTIVE[method]
+                      : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] border-[var(--border-subtle)] hover:text-[var(--text-primary)] hover:border-[var(--border-strong)]'
+                  }`}
+                >
+                  <span>{label}</span>
+                  <span className={active ? 'opacity-80' : 'text-[var(--text-muted)]'}>{count}</span>
+                </button>
+              );
+            })}
+          </div>
+          {hasActiveFilters && (
+            <button
+              type="button"
+              onClick={handleResetFilters}
+              className="ml-auto inline-flex items-center gap-1 text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
+            >
+              <RotateCcw className="w-3 h-3" />
+              Reset filters
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="surface-card rounded-xl overflow-hidden">
@@ -116,16 +196,20 @@ export function HistoryView({ history, projects, searchFilter, onClear, onReplay
               {filtered.length ? (
                 filtered.map(r => {
                   const proj = projects.find(p => p.id === r.projectId);
+                  const methodKey = r.method.toUpperCase();
                   return (
-                    <tr key={r.id} className="hover:bg-[var(--bg-elevated)]/60">
+                    <tr key={r.id} className="hover:bg-[var(--bg-elevated)]/60 transition-colors">
                       <td className="px-4 py-3 text-[var(--text-muted)] whitespace-nowrap tabular-nums">
                         {fmtDateTime(r.ts)}
                       </td>
                       <td className="px-4 py-3 font-mono-tabular text-[var(--text-secondary)] whitespace-nowrap">
                         {proj?.slug || 'core'}
                       </td>
-                      <td className="px-4 py-3 font-mono-tabular font-semibold text-[var(--text-primary)] whitespace-nowrap">
-                        {r.method}
+                      <td
+                        className="px-4 py-3 font-mono-tabular font-semibold whitespace-nowrap"
+                        style={{ color: METHOD_TEXT_COLOR[methodKey] || 'var(--text-primary)' }}
+                      >
+                        {methodKey}
                       </td>
                       <td
                         className="px-4 py-3 font-mono-tabular text-[var(--text-secondary)] max-w-[260px] truncate"
@@ -163,8 +247,20 @@ export function HistoryView({ history, projects, searchFilter, onClear, onReplay
                 })
               ) : (
                 <tr>
-                  <td colSpan={7} className="px-4 py-10 text-center text-[var(--text-muted)]">
-                    No logged requests match the selected filters.
+                  <td colSpan={7} className="px-4 py-10 text-center space-y-2.5">
+                    <div className="text-[var(--text-muted)]">
+                      No logged requests match the selected filters.
+                    </div>
+                    {hasActiveFilters && (
+                      <button
+                        type="button"
+                        onClick={handleResetFilters}
+                        className="btn-secondary rounded-lg px-3 py-1.5 text-xs font-medium inline-flex items-center gap-1.5"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        Reset filters
+                      </button>
+                    )}
                   </td>
                 </tr>
               )}

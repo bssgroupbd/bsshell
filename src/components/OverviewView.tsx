@@ -1,10 +1,15 @@
 import { useState } from 'react';
 import {
   Activity,
+  AlertTriangle,
   Archive,
+  CheckCircle2,
   Copy,
   FolderOpen,
+  Gauge,
   GitBranch,
+  Globe,
+  Layers,
   Pencil,
   Plus,
   RotateCcw,
@@ -15,6 +20,7 @@ import type { ErrorItem, Project, RequestRecord } from '../types';
 import { sanitizeExternalUrl } from '../utils/bssLogic';
 import { copyToClipboard, fmtDateTime } from '../utils/formatters';
 import { buildProjectLatencySeries } from '../utils/webhookTests';
+import { AnimatedCounter } from './AnimatedCounter';
 import { LatencySparkline } from './LatencySparkline';
 import { Modal } from './Modal';
 
@@ -100,40 +106,90 @@ export function OverviewView({
         </div>
       </div>
 
-      {/* KPI Strip — Flat single-elevation hairline grid */}
+      {/* KPI Strip — Flat single-elevation hairline grid with counting animations & hover micro-interactions */}
       <div className="surface-card rounded-xl grid grid-cols-2 lg:grid-cols-4 overflow-hidden">
-        <div className="p-4 sm:p-5 border-b border-r border-[var(--border-subtle)] lg:border-b-0">
-          <div className="text-xs font-medium text-[var(--text-muted)]">Active projects</div>
-          <div className="text-2xl font-bold text-[var(--text-primary)] mt-1 tabular-nums">{activeCount}</div>
-          <div className="text-xs text-[var(--text-secondary)] mt-1 tabular-nums">{archivedCount} archived</div>
+        <div
+          data-tone="accent"
+          data-testid="kpi-active-projects"
+          className="kpi-metric-card row-stagger-0 p-4 sm:p-5 border-b border-r border-[var(--border-subtle)] lg:border-b-0"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-[var(--text-muted)]">Active projects</span>
+            <Layers className="kpi-icon w-4 h-4 shrink-0" aria-hidden="true" />
+          </div>
+          <div className="kpi-value text-2xl font-bold text-[var(--text-primary)] mt-1.5 tabular-nums">
+            <AnimatedCounter value={activeCount} durationMs={480} />
+          </div>
+          <div className="text-xs text-[var(--text-secondary)] mt-1 tabular-nums">
+            <AnimatedCounter value={archivedCount} durationMs={420} /> archived
+          </div>
         </div>
-        <div className="p-4 sm:p-5 border-b lg:border-b-0 lg:border-r border-[var(--border-subtle)]">
-          <div className="text-xs font-medium text-[var(--text-muted)]">Open error groups</div>
+
+        <div
+          data-tone={openErrors > 0 ? 'danger' : 'success'}
+          data-testid="kpi-open-errors"
+          className="kpi-metric-card row-stagger-1 p-4 sm:p-5 border-b lg:border-b-0 lg:border-r border-[var(--border-subtle)]"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-[var(--text-muted)]">Open error groups</span>
+            {openErrors > 0 ? (
+              <AlertTriangle className="kpi-icon w-4 h-4 shrink-0" aria-hidden="true" />
+            ) : (
+              <CheckCircle2 className="kpi-icon w-4 h-4 shrink-0" aria-hidden="true" />
+            )}
+          </div>
           <div
-            className="text-2xl font-bold mt-1 tabular-nums"
+            className="kpi-value text-2xl font-bold mt-1.5 tabular-nums"
             style={{ color: openErrors > 0 ? 'var(--danger)' : 'var(--success)' }}
           >
-            {openErrors}
+            <AnimatedCounter value={openErrors} durationMs={520} />
           </div>
-          <div className="text-xs text-[var(--text-secondary)] mt-1 tabular-nums">{errors.length} total tracked</div>
+          <div className="text-xs text-[var(--text-secondary)] mt-1 tabular-nums">
+            <AnimatedCounter value={errors.length} durationMs={520} /> total tracked
+          </div>
         </div>
-        <div className="p-4 sm:p-5 border-r border-[var(--border-subtle)]">
-          <div className="text-xs font-medium text-[var(--text-muted)]">Avg test latency</div>
-          <div className="text-2xl font-bold text-[var(--text-primary)] mt-1 tabular-nums">
-            {avgLatency}
+
+        <div
+          data-tone="info"
+          data-testid="kpi-avg-latency"
+          className="kpi-metric-card row-stagger-2 p-4 sm:p-5 border-r border-[var(--border-subtle)]"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-[var(--text-muted)]">Avg test latency</span>
+            <Gauge className="kpi-icon w-4 h-4 shrink-0" aria-hidden="true" />
+          </div>
+          <div className="kpi-value text-2xl font-bold text-[var(--text-primary)] mt-1.5 tabular-nums">
+            <AnimatedCounter value={avgLatency} durationMs={700} />
             <span className="text-sm font-medium text-[var(--text-muted)] ml-1">ms</span>
           </div>
           <div className="text-xs text-[var(--text-secondary)] mt-1 tabular-nums">
-            {requestHistory.length} logged requests
+            <AnimatedCounter value={requestHistory.length} durationMs={560} /> logged requests
           </div>
         </div>
-        <div className="p-4 sm:p-5">
-          <div className="text-xs font-medium text-[var(--text-muted)]">Gateway domain</div>
-          <div className="text-sm sm:text-base font-mono-tabular font-semibold text-[var(--text-primary)] mt-2 truncate">
+
+        <button
+          type="button"
+          data-tone="success"
+          data-testid="kpi-gateway-domain"
+          onClick={() => handleCopy('https://api.bssgroupbd.com')}
+          title="Click to copy gateway domain URL"
+          className="kpi-metric-card row-stagger-3 p-4 sm:p-5 text-left w-full group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--accent)] cursor-pointer"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-[var(--text-muted)]">Gateway domain</span>
+            <Globe className="kpi-icon w-4 h-4 shrink-0" aria-hidden="true" />
+          </div>
+          <div className="kpi-value text-sm sm:text-base font-mono-tabular font-semibold text-[var(--text-primary)] mt-2.5 truncate max-w-full">
             api.bssgroupbd.com
           </div>
-          <div className="text-xs text-[var(--success)] mt-1">Multi-project router</div>
-        </div>
+          <div className="flex items-center justify-between gap-1 text-xs mt-1">
+            <span className="text-[var(--success)]">Multi-project router</span>
+            <Copy
+              className="w-3 h-3 text-[var(--text-muted)] opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity shrink-0"
+              aria-hidden="true"
+            />
+          </div>
+        </button>
       </div>
 
       {/* Filter Bar */}

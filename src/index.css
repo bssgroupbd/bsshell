@@ -361,6 +361,81 @@
   box-shadow: 0 10px 26px -6px rgba(2, 6, 23, 0.32), 0 2px 6px rgba(2, 6, 23, 0.14);
 }
 
+.kpi-metric-card {
+  position: relative;
+  overflow: hidden;
+  --kpi-accent: var(--accent);
+  animation: bss-row-enter 360ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  transition: background-color 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.kpi-metric-card[data-tone='accent'] {
+  --kpi-accent: var(--accent);
+}
+
+.kpi-metric-card[data-tone='success'] {
+  --kpi-accent: var(--success);
+}
+
+.kpi-metric-card[data-tone='danger'] {
+  --kpi-accent: var(--danger);
+}
+
+.kpi-metric-card[data-tone='info'] {
+  --kpi-accent: var(--info);
+}
+
+.kpi-metric-card::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 2px;
+  background-color: var(--kpi-accent);
+  transform: scaleX(0);
+  transform-origin: left center;
+  opacity: 0;
+  transition: transform 280ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.kpi-metric-card:hover,
+.kpi-metric-card:focus-visible {
+  background-color: color-mix(in srgb, var(--bg-elevated) 72%, transparent);
+}
+
+.kpi-metric-card:hover::after,
+.kpi-metric-card:focus-visible::after {
+  transform: scaleX(1);
+  opacity: 1;
+}
+
+.kpi-value {
+  display: inline-block;
+  transform-origin: left center;
+  transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1),
+    color 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.kpi-metric-card:hover .kpi-value {
+  transform: translateY(-1px) scale(1.025);
+}
+
+.kpi-icon {
+  color: var(--text-muted);
+  opacity: 0.72;
+  transition: color 220ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 240ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.kpi-metric-card:hover .kpi-icon {
+  color: var(--kpi-accent);
+  opacity: 1;
+  transform: scale(1.12) translateY(-1px);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
