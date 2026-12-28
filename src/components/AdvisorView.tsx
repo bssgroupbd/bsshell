@@ -10,6 +10,7 @@ interface AdvisorViewProps {
   project: Project | null;
   draft: AdvisorDraft;
   commandGateway: CommandGatewaySettings;
+  activeAccountLabel?: string;
   onUpdateDraft: (patch: Partial<AdvisorDraft>) => void;
   onRunLiveDiagnose: (draft: AdvisorDraft) => Promise<void>;
   onCallProxy: (url: string, payload: string) => Promise<void>;
@@ -21,6 +22,7 @@ export function AdvisorView({
   project,
   draft,
   commandGateway,
+  activeAccountLabel,
   onUpdateDraft,
   onRunLiveDiagnose,
   onCallProxy,
@@ -102,7 +104,8 @@ export function AdvisorView({
           className="btn-secondary rounded-lg px-3 py-2 text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap self-start sm:self-auto"
         >
           <KeyRound className="w-3.5 h-3.5" />
-          Gateway: {commandGateway.simulateMode ? 'Simulate' : 'Live'}
+          {activeAccountLabel ? `CF: ${activeAccountLabel} · ` : 'Gateway: '}
+          {commandGateway.simulateMode ? 'Simulate' : 'Live'}
         </button>
       </div>
 

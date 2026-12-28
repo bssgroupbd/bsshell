@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   buildProjectLatencySeries,
+  buildSuccessVsLatencyFromResults,
+  buildSuccessVsLatencyFromRuns,
   buildSuiteRunLatencySeries,
   computeWebhookTestStatusCounts,
   evaluateTestAssertion,
@@ -149,4 +151,58 @@ test('filterSuiteRuns narrows suite runs by pass/fail status and latency range',
   assert.equal(filterSuiteRuns(bssRuns, 'all', 'lt500').length, 2);
   assert.equal(filterSuiteRuns(bssRuns, 'all', 'gte500').length, 0);
 });
+
+test('buildSuccessVsLatencyFromRuns aggregates scatter points, pass/fail avg latency, and buckets', () => {
+  const state = getDefaultState();
+  const summary = buildSuccessVsLatencyFromRuns('proj_minmax', state.webhookTestRuns);
+  assert.equal(summary.points.length, 4);
+  assert.equal(summary.overallSuccessRate, 95); // 19/20 passed across 4 seeded runs
+  assert.equal(summary.minLatencyMs, 152);
+  assert.equal(summary.maxLatencyMs, 214);
+  assert.equal(summary.failAvgLatencyMs, 214);
+  assert.equal(summary.passAvgLatencyMs, Math.round((152 + 168 + 189) / 3));
+
+  const bucket100to249 = summary.buckets.find(b => b.id === '100to249');
+  assert.ok(bucket100to249);
+  assert.equal(bucket100to249.count, 4);
+  assert.equal(bucket100to249.passed, 19);
+  assert.equal(bucket100to249.failed, 1);
+  assert.equal(bucket100to249.successRate, 95);
+
+  const empty = buildSuccessVsLatencyFromRuns('proj_missing', []);
+  assert.equal(empty.points.length, 0);
+  assert.equal(empty.overallSuccessRate, null);
+  assert.equal(empty.passAvgLatencyMs, null);
+  assert.equal(empty.failAvgLatencyMs, null);
+  assert.equal(empty.buckets.length, 4);
+  assert.ok(empty.buckets.every(b => b.count === 0 && b.successRate === null));
+});
+
+test('buildSuccessVsLatencyFromResults maps evaluated assertions into latency distribution buckets', () => {
+  const state = getDefaultState();
+  const suite = getDefaultWebhookTestSuite(state.projects[0]);
+  const [health, verifyOk, verifyBad, postOk] = suite;
+  const results = {
+    [health.id]: evaluateTestAssertion(health, { status: 200, responseText: '{"ok":true}', latencyMs: 75, mode: 'SIM' }),
+    [verifyOk.id]: evaluateTestAssertion(verifyOk, { status: 200, responseText: 'bss_chk_minmax', latencyMs: 180, mode: 'SIM' }),
+    [verifyBad.id]: evaluateTestAssertion(verifyBad, { status: 500, responseText: 'err', latencyMs: 320, mode: 'SIM' }),
+    [postOk.id]: evaluateTestAssertion(postOk, { status: 502, responseText: 'bad gw', latencyMs: 640, mode: 'SIM' }),
+  };
+
+  const summary = buildSuccessVsLatencyFromResults(suite, results);
+  assert.equal(summary.points.length, 4);
+  assert.equal(summary.overallSuccessRate, 50);
+  assert.equal(summary.passAvgLatencyMs, Math.round((75 + 180) / 2));
+  assert.equal(summary.failAvgLatencyMs, Math.round((320 + 640) / 2));
+  assert.deepEqual(
+    summary.buckets.map(b => [b.id, b.count, b.successRate]),
+    [
+      ['lt100', 1, 100],
+      ['100to249', 1, 100],
+      ['250to499', 1, 0],
+      ['gte500', 1, 0],
+    ],
+  );
+});
+
 

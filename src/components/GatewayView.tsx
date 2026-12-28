@@ -1,12 +1,20 @@
+import { useState } from 'react';
 import { Copy, Download, ShieldCheck } from 'lucide-react';
-import type { Project } from '../types';
+import type { CloudflareAccountProfile, Project } from '../types';
 import { generateCloudflareWorkerCode, generateVercelWebhookCode } from '../utils/bssLogic';
 import { copyToClipboard, downloadTextFile } from '../utils/formatters';
-import { CLOUDFLARE_SECRETS_CHECKLIST } from '../utils/orchestrator';
+import {
+  buildCloudflareAgentSetupPrompt,
+  buildWorkerProjectsForAccount,
+  CLOUDFLARE_SECRETS_CHECKLIST,
+  getUrlHost,
+} from '../utils/orchestrator';
 
 interface GatewayViewProps {
   projects: Project[];
   activeProject: Project | null;
+  cloudflareAccounts: CloudflareAccountProfile[];
+  defaultCloudflareAccountId: string;
   activeTab: 'worker' | 'vercel' | 'env' | 'secrets';
   envChecked: Record<string, boolean>;
   onChangeTab: (tab: 'worker' | 'vercel' | 'env' | 'secrets') => void;
@@ -17,13 +25,25 @@ interface GatewayViewProps {
 export function GatewayView({
   projects,
   activeProject,
+  cloudflareAccounts,
+  defaultCloudflareAccountId,
   activeTab,
   envChecked,
   onChangeTab,
   onToggleEnv,
   onToast,
 }: GatewayViewProps) {
-  const active = projects.filter(p => !p.archived);
+  const [accountFilter, setAccountFilter] = useState<string>('all');
+  const effectiveFilter =
+    accountFilter !== 'all' && cloudflareAccounts.some(a => a.id === accountFilter) ? accountFilter : 'all';
+  const active = buildWorkerProjectsForAccount(
+    projects,
+    effectiveFilter,
+    cloudflareAccounts,
+    defaultCloudflareAccountId,
+  );
+  const selectedAccount =
+    effectiveFilter !== 'all' ? cloudflareAccounts.find(a => a.id === effectiveFilter) || null : null;
   const envRows = active.flatMap(p => {
     const key = p.slug.toUpperCase().replace(/[^A-Z0-9]/g, '_');
     return [
@@ -33,7 +53,14 @@ export function GatewayView({
     ];
   });
 
-  const workerCode = generateCloudflareWorkerCode(projects);
+  const selectedHost = selectedAccount?.gatewayUrl
+    ? getUrlHost(selectedAccount.useFallback && selectedAccount.fallbackUrl ? selectedAccount.fallbackUrl : selectedAccount.gatewayUrl)
+    : 'api.bssgroupbd.com';
+  const workerCode = generateCloudflareWorkerCode(active, selectedHost);
+  const agentSetupPrompt = buildCloudflareAgentSetupPrompt({
+    domainHost: selectedHost,
+    projectSlugs: active.map(p => p.slug),
+  });
   const vercelCode = generateVercelWebhookCode(activeProject);
   const envExample = envRows.map(r => `${r.name}=`).join('\n');
   const secretsText = CLOUDFLARE_SECRETS_CHECKLIST.map(
@@ -73,7 +100,7 @@ export function GatewayView({
           </h1>
           <p className="text-sm text-[var(--text-secondary)] mt-0.5 tabular-nums">
             Full Command Orchestrator for {active.length} active project{active.length === 1 ? '' : 's'} on{' '}
-            <code className="font-mono-tabular text-[13px] text-[var(--text-primary)]">api.bssgroupbd.com</code>
+            <code className="font-mono-tabular text-[13px] text-[var(--text-primary)]">{selectedHost}</code>
           </p>
         </div>
         <div className="flex items-center gap-2 shrink-0">
@@ -96,40 +123,62 @@ export function GatewayView({
         </div>
       </div>
 
-      <div
-        className="inline-flex rounded-lg p-1 bg-[var(--bg-elevated)] border border-[var(--border-subtle)] flex-wrap gap-1"
-        role="tablist"
-        aria-label="Gateway output templates"
-      >
-        {(
-          [
-            ['worker', 'Cloudflare worker.js'],
-            ['secrets', 'Cloudflare Secrets'],
-            ['vercel', 'Vercel api/webhook.js'],
-            ['env', 'Project env vars'],
-          ] as const
-        ).map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            role="tab"
-            aria-selected={activeTab === id}
-            onClick={() => onChangeTab(id)}
-            className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap ${
-              activeTab === id
-                ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm'
-                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-            }`}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div
+          className="inline-flex rounded-lg p-1 bg-[var(--bg-elevated)] border border-[var(--border-subtle)] flex-wrap gap-1"
+          role="tablist"
+          aria-label="Gateway output templates"
+        >
+          {(
+            [
+              ['worker', 'Cloudflare worker.js'],
+              ['secrets', 'Cloudflare Secrets'],
+              ['vercel', 'Vercel api/webhook.js'],
+              ['env', 'Project env vars'],
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={activeTab === id}
+              onClick={() => onChangeTab(id)}
+              className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap ${
+                activeTab === id
+                  ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {(activeTab === 'worker' || activeTab === 'env') && cloudflareAccounts.length > 0 && (
+          <select
+            aria-label="Scope generator to Cloudflare account"
+            data-testid="gateway-account-filter"
+            value={effectiveFilter}
+            onChange={e => setAccountFilter(e.target.value)}
+            className="input-base rounded-lg px-3 py-1.5 text-xs font-medium"
           >
-            {label}
-          </button>
-        ))}
+            <option value="all">All active projects ({projects.filter(p => !p.archived).length})</option>
+            {cloudflareAccounts.map(acc => (
+              <option key={acc.id} value={acc.id}>
+                {acc.label}
+                {acc.gatewayUrl ? ` (${getUrlHost(acc.gatewayUrl)})` : ''}
+              </option>
+            ))}
+          </select>
+        )}
       </div>
 
       {activeTab === 'worker' && (
         <div className="terminal-shell rounded-xl overflow-hidden">
           <div className="terminal-header px-4 py-2.5 flex items-center justify-between gap-2 text-xs text-slate-300 font-mono-tabular flex-wrap">
-            <span>worker.js — Orchestrator + Webhook router</span>
+            <span>
+              worker.js — {selectedAccount ? `${selectedAccount.label} (${active.length} route${active.length === 1 ? '' : 's'})` : 'Orchestrator + Webhook router'}
+            </span>
             <span className="text-emerald-400">GitHub · Telegram/WhatsApp · AI · Auth · CORS</span>
           </div>
           <pre className="p-4 text-xs leading-relaxed overflow-x-auto max-h-[580px]">{workerCode}</pre>
@@ -225,6 +274,34 @@ export function GatewayView({
                 </tbody>
               </table>
             </div>
+          </div>
+
+          <div className="surface-card rounded-xl p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div>
+                <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+                  Cloudflare Agent full setup prompt
+                </h2>
+                <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                  Copy and paste into Cloudflare Agent to configure Zero Trust Access, KV live logs, secrets, and WAF rate limiting for <code className="font-mono-tabular text-[var(--text-primary)]">{selectedHost}</code>.
+                </p>
+              </div>
+              <button
+                type="button"
+                data-testid="copy-cf-agent-prompt"
+                onClick={async () => {
+                  const ok = await copyToClipboard(agentSetupPrompt);
+                  onToast(ok ? 'Cloudflare Agent prompt copied' : 'Copy failed', ok ? 'success' : 'error');
+                }}
+                className="btn-primary rounded-lg px-3 py-2 text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              >
+                <Copy className="w-3.5 h-3.5" />
+                Copy setup prompt
+              </button>
+            </div>
+            <pre className="terminal-shell rounded-lg p-3.5 text-[11px] leading-relaxed overflow-x-auto max-h-64 whitespace-pre-wrap break-words font-mono-tabular">
+              {agentSetupPrompt}
+            </pre>
           </div>
         </div>
       )}

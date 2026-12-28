@@ -66,7 +66,7 @@ export function BackupModal({ open, state, onClose, onRestore, onToast }: Backup
               onChange={e => setStripSecrets(e.target.checked)}
               className="w-4 h-4 rounded accent-[var(--accent)]"
             />
-            <span>Strip local verify tokens and webhook secrets before export</span>
+            <span>Strip local verify tokens, webhook secrets, and Cloudflare account tokens before export</span>
           </label>
           <button
             type="button"

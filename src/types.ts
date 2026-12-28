@@ -24,6 +24,7 @@ export interface Project {
   githubUrl: string;
   githubRepo?: string;
   defaultWorkflow?: string;
+  cloudflareAccountId?: string;
   env: ProjectEnv;
   status: 'active' | 'paused';
   archived: boolean;
@@ -31,6 +32,17 @@ export interface Project {
   lastLatencyMs: number | null;
   lastStatus: number | null;
   notes: string;
+}
+
+export interface CloudflareAccountProfile {
+  id: string;
+  label: string;
+  accountHint?: string;
+  gatewayUrl: string;
+  fallbackUrl: string;
+  useFallback: boolean;
+  token: string;
+  persistToken: boolean;
 }
 
 export interface CommandGatewaySettings {
@@ -248,4 +260,6 @@ export interface WorkspaceState {
   webhookTestResults: Record<string, WebhookTestResult>;
   webhookTestRuns: WebhookTestSuiteRun[];
   commandGateway: CommandGatewaySettings;
+  cloudflareAccounts: CloudflareAccountProfile[];
+  defaultCloudflareAccountId: string;
 }

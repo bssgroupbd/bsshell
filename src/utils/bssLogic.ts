@@ -177,8 +177,9 @@ ${patchSteps.map((s, i) => `${i + 1}. ${s}`).join('\n')}
   };
 }
 
-export function generateCloudflareWorkerCode(projects: Project[]): string {
+export function generateCloudflareWorkerCode(projects: Project[], domainHost = 'api.bssgroupbd.com'): string {
   const active = projects.filter(p => !p.archived);
+  const host = String(domainHost || '').trim() || 'api.bssgroupbd.com';
   const routeEntries = active
     .map(p => {
       const key = p.slug.toUpperCase().replace(/[^A-Z0-9]/g, '_');
@@ -187,39 +188,68 @@ export function generateCloudflareWorkerCode(projects: Project[]): string {
     .join(',\n');
 
   return `/**
- * BSSShell Command Orchestrator & Multi-Project Cloudflare Worker
- * Domain: https://api.bssgroupbd.com
- * Active projects (${active.length}): ${active.map(p => p.slug).join(', ')}
+ * BSSShell Hardened Command Orchestrator & Multi-Project Cloudflare Worker
+ * Host: https://${host}
  *
- * Routes:
- *   GET  /health
- *   POST /errors
- *   GET|POST /<slug>/webhook
- *   POST /command        (Bearer env.COMMAND_TOKEN required)
- *   POST /ai/diagnose    (Bearer env.COMMAND_TOKEN required)
+ * Security defaults:
+ * - Zero project/route disclosure on public "/" and "/health"
+ * - Strict CORS (explicit env.ALLOWED_ORIGINS allowlist, else same-origin only)
+ * - Timing-safe Bearer auth on /command, /ai/diagnose, /logs, and /errors
+ * - Fail-closed webhook secret verification (<SLUG>_WEBHOOK_SECRET required)
+ * - 100 KB request body cap, SSRF-safe upstream forwarding, redirect: "manual"
+ * - Security headers (nosniff, Referrer-Policy, noindex, no-store)
+ * - Optional env.ASSETS serves BSSShell UI behind Cloudflare Zero Trust Access
+ * - Optional env.LOGS_KV stores sanitized recent webhook/command/error events
  */
+
+const MAX_BODY_BYTES = 100 * 1024;
+const MAX_STORED_LOGS = 100;
 
 const PROJECT_ROUTES = {
 ${routeEntries}
 };
 
-function corsHeaders(request, env) {
+function baseSecurityHeaders() {
+  return {
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "X-Robots-Tag": "noindex, nofollow",
+    "Cache-Control": "no-store"
+  };
+}
+
+function getAllowedOrigin(request, env) {
   const reqOrigin = request.headers.get("Origin") || "";
-  const allowList = (env?.ALLOWED_ORIGINS || "")
+  if (!reqOrigin) return null;
+  const sameOrigin = new URL(request.url).origin;
+  if (reqOrigin === sameOrigin) return reqOrigin;
+  const allowList = String(env?.ALLOWED_ORIGINS || "")
     .split(",")
     .map(s => s.trim())
     .filter(Boolean);
-  const allowOrigin =
-    allowList.length > 0
-      ? (allowList.includes(reqOrigin) ? reqOrigin : allowList[0])
-      : (reqOrigin || "*");
-  return {
-    "Access-Control-Allow-Origin": allowOrigin,
-    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type, Authorization, x-webhook-secret",
-    "Access-Control-Max-Age": "86400",
+  if (allowList.includes(reqOrigin)) return reqOrigin;
+  return null;
+}
+
+function corsHeaders(request, env) {
+  const allowed = getAllowedOrigin(request, env);
+  const headers = {
+    ...baseSecurityHeaders(),
     "Vary": "Origin"
   };
+  if (allowed) {
+    headers["Access-Control-Allow-Origin"] = allowed;
+    headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS";
+    headers["Access-Control-Allow-Headers"] = "Content-Type, Authorization, x-webhook-secret";
+    headers["Access-Control-Max-Age"] = "86400";
+  }
+  return headers;
+}
+
+function isDisallowedCrossOrigin(request, env) {
+  const reqOrigin = request.headers.get("Origin") || "";
+  if (!reqOrigin) return false;
+  return !getAllowedOrigin(request, env);
 }
 
 function jsonResponse(body, status, request, env) {
@@ -233,29 +263,92 @@ function timingSafeEqualStr(a, b) {
   const enc = new TextEncoder();
   const ab = enc.encode(String(a || ""));
   const bb = enc.encode(String(b || ""));
-  if (ab.length !== bb.length) return false;
-  let diff = 0;
-  for (let i = 0; i < ab.length; i++) diff |= ab[i] ^ bb[i];
+  const maxLen = Math.max(ab.length, bb.length);
+  let diff = ab.length ^ bb.length;
+  for (let i = 0; i < maxLen; i++) {
+    diff |= (ab[i] || 0) ^ (bb[i] || 0);
+  }
   return diff === 0;
 }
 
-function requireCommandAuth(request, env) {
-  if (!env.COMMAND_TOKEN) {
-    return jsonResponse({ ok: false, error: "Server missing env.COMMAND_TOKEN secret" }, 500, request, env);
+function requireBearerSecret(request, env, secretNames) {
+  const configured = secretNames.map(name => env[name]).filter(Boolean);
+  if (configured.length === 0) {
+    return jsonResponse({ ok: false, error: "Server auth secret is not configured" }, 500, request, env);
   }
   const authHeader = request.headers.get("Authorization") || "";
   if (!authHeader.startsWith("Bearer ")) {
-    return jsonResponse({ ok: false, error: "Missing Authorization: Bearer token" }, 401, request, env);
+    return jsonResponse({ ok: false, error: "Unauthorized" }, 401, request, env);
   }
-  const token = authHeader.slice(7).trim();
-  if (!timingSafeEqualStr(token, env.COMMAND_TOKEN)) {
-    return jsonResponse({ ok: false, error: "Invalid COMMAND_TOKEN" }, 401, request, env);
+  const provided = authHeader.slice(7).trim();
+  const matched = configured.some(expected => timingSafeEqualStr(provided, expected));
+  if (!matched) {
+    return jsonResponse({ ok: false, error: "Unauthorized" }, 401, request, env);
   }
   return null;
 }
 
+async function readBoundedText(request) {
+  const contentLength = Number(request.headers.get("Content-Length") || "0");
+  if (contentLength > MAX_BODY_BYTES) {
+    return { ok: false, error: "Payload too large" };
+  }
+  const text = await request.text();
+  if (new TextEncoder().encode(text).length > MAX_BODY_BYTES) {
+    return { ok: false, error: "Payload too large" };
+  }
+  return { ok: true, text };
+}
+
+function isSafeExternalHttpsTarget(rawUrl) {
+  try {
+    const parsed = new URL(String(rawUrl || "").trim());
+    if (parsed.protocol !== "https:") return false;
+    const h = parsed.hostname.toLowerCase();
+    if (!h || h === "localhost" || h.endsWith(".local") || h.endsWith(".internal")) return false;
+    if (/^(127\\.|10\\.|192\\.168\\.|169\\.254\\.|0\\.)/.test(h)) return false;
+    if (/^172\\.(1[6-9]|2\\d|3[01])\\./.test(h)) return false;
+    if (h === "[::1]" || h === "::1") return false;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function recordLog(env, key, entry) {
+  if (!env?.LOGS_KV) return;
+  try {
+    const existingRaw = await env.LOGS_KV.get(key);
+    const existing = existingRaw ? JSON.parse(existingRaw) : [];
+    const safeEntry = {
+      id: crypto.randomUUID(),
+      ts: new Date().toISOString(),
+      ...entry
+    };
+    const next = [safeEntry, ...(Array.isArray(existing) ? existing : [])].slice(0, MAX_STORED_LOGS);
+    await env.LOGS_KV.put(key, JSON.stringify(next));
+  } catch (err) {
+    console.error("[LOGS_KV] write failed:", err?.message || err);
+  }
+}
+
+async function readLogs(env, key) {
+  if (!env?.LOGS_KV) return { enabled: false, items: [] };
+  try {
+    const raw = await env.LOGS_KV.get(key);
+    const items = raw ? JSON.parse(raw) : [];
+    return { enabled: true, items: Array.isArray(items) ? items : [] };
+  } catch {
+    return { enabled: true, items: [] };
+  }
+}
+
 function parseOwnerRepo(raw) {
-  const cleaned = String(raw || "").trim().replace(/^https?:\\/\\/github\\.com\\//i, "").replace(/\\.git$/i, "").replace(/^\\/+|\\/+$/g, "");
+  const cleaned = String(raw || "")
+    .trim()
+    .replace(/^https?:\\/\\/github\\.com\\//i, "")
+    .replace(/\\.git$/i, "")
+    .replace(/^\\/+|\\/+$/g, "");
   const parts = cleaned.split("/");
   if (parts.length !== 2) return null;
   if (!/^[a-zA-Z0-9._-]+$/.test(parts[0]) || !/^[a-zA-Z0-9._-]+$/.test(parts[1])) return null;
@@ -273,7 +366,7 @@ function isSafeRef(ref) {
 
 async function sendTelegramAlert(env, text) {
   if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_CHAT_ID) {
-    return { ok: false, skipped: "TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID not configured" };
+    return { ok: false, skipped: "Telegram secrets not configured" };
   }
   const res = await fetch(\`https://api.telegram.org/bot\${env.TELEGRAM_BOT_TOKEN}/sendMessage\`, {
     method: "POST",
@@ -281,7 +374,7 @@ async function sendTelegramAlert(env, text) {
     body: JSON.stringify({
       chat_id: env.TELEGRAM_CHAT_ID,
       text: String(text || "").slice(0, 3900),
-      disable_web_page_preview: false
+      disable_web_page_preview: true
     })
   });
   return { ok: res.ok, status: res.status, mode: "live" };
@@ -289,7 +382,7 @@ async function sendTelegramAlert(env, text) {
 
 async function sendWhatsAppAlert(env, text) {
   if (!env.WHATSAPP_TOKEN || !env.WHATSAPP_PHONE_ID || !env.WHATSAPP_TO) {
-    return { ok: false, skipped: "WhatsApp Cloud API secrets not configured" };
+    return { ok: false, skipped: "WhatsApp secrets not configured" };
   }
   const res = await fetch(\`https://graph.facebook.com/v20.0/\${env.WHATSAPP_PHONE_ID}/messages\`, {
     method: "POST",
@@ -313,8 +406,8 @@ async function sendAutoAlert(env, text) {
     sendWhatsAppAlert(env, text)
   ]);
   return {
-    telegram: telegram.status === "fulfilled" ? telegram.value : { ok: false, error: telegram.reason?.message },
-    whatsapp: whatsapp.status === "fulfilled" ? whatsapp.value : { ok: false, error: whatsapp.reason?.message }
+    telegram: telegram.status === "fulfilled" ? telegram.value : { ok: false, error: "Alert failed" },
+    whatsapp: whatsapp.status === "fulfilled" ? whatsapp.value : { ok: false, error: "Alert failed" }
   };
 }
 
@@ -329,12 +422,23 @@ function githubHeaders(env) {
 }
 
 async function handleCommand(request, env) {
-  const authErr = requireCommandAuth(request, env);
+  if (isDisallowedCrossOrigin(request, env)) {
+    return jsonResponse({ ok: false, error: "Origin not allowed" }, 403, request, env);
+  }
+  const authErr = requireBearerSecret(request, env, ["COMMAND_TOKEN"]);
   if (authErr) return authErr;
 
-  const body = await request.json().catch(() => null);
-  if (!body || typeof body !== "object") {
+  const raw = await readBoundedText(request);
+  if (!raw.ok) return jsonResponse({ ok: false, error: raw.error }, 413, request, env);
+
+  let body = null;
+  try {
+    body = JSON.parse(raw.text);
+  } catch {
     return jsonResponse({ ok: false, error: "Invalid JSON command body" }, 400, request, env);
+  }
+  if (!body || typeof body !== "object") {
+    return jsonResponse({ ok: false, error: "Invalid command body" }, 400, request, env);
   }
 
   const action = String(body.action || "").trim();
@@ -345,37 +449,39 @@ async function handleCommand(request, env) {
 
   try {
     if (action === "alert") {
-      const msg = String(payload.message || body.message || "").trim();
+      const msg = String(payload.message || body.message || "").trim().slice(0, 1000);
       if (!msg) return jsonResponse({ ok: false, error: "Alert message is required" }, 400, request, env);
       const delivered = await sendAutoAlert(env, \`[BSSShell\${projectSlug ? " · " + projectSlug : ""}] \${msg}\`);
+      await recordLog(env, "logs:requests", { type: "command", action, project: projectSlug, status: 200 });
       return jsonResponse({ ok: true, action, message: msg, delivered, sentAt: new Date().toISOString() }, 200, request, env);
     }
 
     if (!env.GITHUB_TOKEN) {
-      return jsonResponse({ ok: false, error: "Missing env.GITHUB_TOKEN (use fine-grained PAT: issues:write, actions:write)" }, 500, request, env);
+      return jsonResponse({ ok: false, error: "Server missing GITHUB_TOKEN secret" }, 500, request, env);
     }
 
     const repoObj = parseOwnerRepo(payload.repo || body.repo || routeCfg.githubRepo);
     if (!repoObj) {
-      return jsonResponse({ ok: false, error: "Invalid or missing GitHub repo (expected owner/repo)" }, 400, request, env);
+      return jsonResponse({ ok: false, error: "Invalid or missing GitHub repo (owner/repo)" }, 400, request, env);
     }
     const repoFull = \`\${repoObj.owner}/\${repoObj.repo}\`;
 
     if (action === "gh-issue") {
-      const title = String(payload.title || "").trim();
+      const title = String(payload.title || "").trim().slice(0, 200);
       if (!title) return jsonResponse({ ok: false, error: "Issue title is required" }, 400, request, env);
       const res = await fetch(\`https://api.github.com/repos/\${repoObj.owner}/\${repoObj.repo}/issues\`, {
         method: "POST",
         headers: githubHeaders(env),
-        body: JSON.stringify({ title, body: String(payload.body || "") })
+        body: JSON.stringify({ title, body: String(payload.body || "").slice(0, 8000) })
       });
       const data = await res.json().catch(() => ({}));
+      await recordLog(env, "logs:requests", { type: "command", action, project: projectSlug, repo: repoFull, status: res.status });
       if (!res.ok) {
         if (notify) await sendAutoAlert(env, \`[BSSShell ERROR] gh-issue failed on \${repoFull} (HTTP \${res.status})\`);
-        return jsonResponse({ ok: false, error: data.message || "GitHub issue creation failed", status: res.status }, res.status, request, env);
+        return jsonResponse({ ok: false, error: "GitHub issue creation failed", status: res.status }, res.status, request, env);
       }
       const alertResult = notify
-        ? await sendAutoAlert(env, \`[BSSShell] Issue #\${data.number} created on \${repoFull}: \${data.html_url}\`)
+        ? await sendAutoAlert(env, \`[BSSShell] Issue #\${data.number} created on \${repoFull}\`)
         : null;
       return jsonResponse({
         ok: true,
@@ -392,9 +498,10 @@ async function handleCommand(request, env) {
         headers: githubHeaders(env)
       });
       const data = await res.json().catch(() => ({}));
+      await recordLog(env, "logs:requests", { type: "command", action, project: projectSlug, repo: repoFull, status: res.status });
       if (!res.ok) {
         if (notify) await sendAutoAlert(env, \`[BSSShell ERROR] gh-runs failed on \${repoFull} (HTTP \${res.status})\`);
-        return jsonResponse({ ok: false, error: data.message || "Failed to fetch GitHub Actions runs", status: res.status }, res.status, request, env);
+        return jsonResponse({ ok: false, error: "Failed to fetch GitHub Actions runs", status: res.status }, res.status, request, env);
       }
       const runs = (data.workflow_runs || []).slice(0, 5).map(r => ({
         id: r.id,
@@ -413,7 +520,7 @@ async function handleCommand(request, env) {
       const workflow = String(payload.workflow || routeCfg.defaultWorkflow || "deploy.yml").trim();
       const ref = String(payload.ref || "main").trim();
       if (!isSafeWorkflow(workflow)) {
-        return jsonResponse({ ok: false, error: "Invalid workflow filename (expected e.g. deploy.yml)" }, 400, request, env);
+        return jsonResponse({ ok: false, error: "Invalid workflow filename" }, 400, request, env);
       }
       if (!isSafeRef(ref)) {
         return jsonResponse({ ok: false, error: "Invalid branch/ref name" }, 400, request, env);
@@ -426,10 +533,10 @@ async function handleCommand(request, env) {
           body: JSON.stringify({ ref })
         }
       );
+      await recordLog(env, "logs:requests", { type: "command", action, project: projectSlug, repo: repoFull, workflow, ref, status: res.status });
       if (!res.ok) {
-        const errData = await res.json().catch(() => ({}));
         if (notify) await sendAutoAlert(env, \`[BSSShell ERROR] Dispatch \${workflow}@\${ref} failed on \${repoFull} (HTTP \${res.status})\`);
-        return jsonResponse({ ok: false, error: errData.message || "Workflow dispatch failed", status: res.status }, res.status, request, env);
+        return jsonResponse({ ok: false, error: "Workflow dispatch failed", status: res.status }, res.status, request, env);
       }
       const alertResult = notify
         ? await sendAutoAlert(env, \`[BSSShell] Dispatched \${workflow} on \${repoFull} (\${ref})\`)
@@ -446,22 +553,34 @@ async function handleCommand(request, env) {
       }, 200, request, env);
     }
 
-    return jsonResponse({ ok: false, error: \`Unsupported action: \${action}\` }, 400, request, env);
+    return jsonResponse({ ok: false, error: "Unsupported action" }, 400, request, env);
   } catch (err) {
-    await sendAutoAlert(env, \`[BSSShell ERROR] Command \${action} threw: \${err.message}\`).catch(() => null);
-    return jsonResponse({ ok: false, error: "Command execution error", detail: err.message }, 502, request, env);
+    console.error("[COMMAND_ERROR]", action, err?.message || err);
+    await sendAutoAlert(env, \`[BSSShell ERROR] Command \${action} failed\`).catch(() => null);
+    return jsonResponse({ ok: false, error: "Command execution failed" }, 502, request, env);
   }
 }
 
 async function handleAiDiagnose(request, env) {
-  const authErr = requireCommandAuth(request, env);
+  if (isDisallowedCrossOrigin(request, env)) {
+    return jsonResponse({ ok: false, error: "Origin not allowed" }, 403, request, env);
+  }
+  const authErr = requireBearerSecret(request, env, ["COMMAND_TOKEN"]);
   if (authErr) return authErr;
 
   if (!env.GEMINI_API_KEY) {
-    return jsonResponse({ ok: false, error: "Missing env.GEMINI_API_KEY secret in Cloudflare" }, 500, request, env);
+    return jsonResponse({ ok: false, error: "Server missing GEMINI_API_KEY secret" }, 500, request, env);
   }
 
-  const body = await request.json().catch(() => null);
+  const raw = await readBoundedText(request);
+  if (!raw.ok) return jsonResponse({ ok: false, error: raw.error }, 413, request, env);
+
+  let body = null;
+  try {
+    body = JSON.parse(raw.text);
+  } catch {
+    return jsonResponse({ ok: false, error: "Invalid JSON body" }, 400, request, env);
+  }
   const errorLog = String(body?.errorLog || body?.error || "").trim();
   if (!errorLog) {
     return jsonResponse({ ok: false, error: "errorLog is required" }, 400, request, env);
@@ -470,9 +589,9 @@ async function handleAiDiagnose(request, env) {
   const model = env.GEMINI_MODEL || "gemini-2.5-flash";
   const prompt = [
     "You are a senior software engineer diagnosing a production bug.",
-    \`Project: \${body?.project || "BSSShell"}\`,
-    \`Issue type: \${body?.issueType || "Runtime Bug"}\`,
-    \`Stack: \${body?.stack || "Web/API"}\`,
+    \`Project: \${String(body?.project || "BSSShell").slice(0, 60)}\`,
+    \`Issue type: \${String(body?.issueType || "Runtime Bug").slice(0, 80)}\`,
+    \`Stack: \${String(body?.stack || "Web/API").slice(0, 80)}\`,
     \`Error log:\\n\${errorLog.slice(0, 6000)}\`,
     body?.codeSnippet ? \`Code snippet:\\n\${String(body.codeSnippet).slice(0, 4000)}\` : "",
     "Respond strictly as JSON matching the schema with concise, minimal-diff patch guidance."
@@ -507,14 +626,16 @@ async function handleAiDiagnose(request, env) {
     const data = await geminiRes.json().catch(() => ({}));
     if (!geminiRes.ok) {
       if (body?.notify) await sendAutoAlert(env, \`[BSSShell ERROR] /ai/diagnose failed (HTTP \${geminiRes.status})\`);
-      return jsonResponse({ ok: false, error: data?.error?.message || "Gemini API request failed" }, geminiRes.status, request, env);
+      return jsonResponse({ ok: false, error: "AI diagnosis upstream error" }, geminiRes.status, request, env);
     }
 
     const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
     const diagnosis = JSON.parse(rawText);
+    await recordLog(env, "logs:requests", { type: "diagnose", project: String(body?.project || ""), status: 200 });
     return jsonResponse({ ok: true, model, diagnosis }, 200, request, env);
   } catch (err) {
-    return jsonResponse({ ok: false, error: "AI diagnosis failed", detail: err.message }, 502, request, env);
+    console.error("[AI_DIAGNOSE_ERROR]", err?.message || err);
+    return jsonResponse({ ok: false, error: "AI diagnosis failed" }, 502, request, env);
   }
 }
 
@@ -524,17 +645,15 @@ export default {
     const path = url.pathname.replace(/\\/+$/, "") || "/";
 
     if (request.method === "OPTIONS") {
+      if (isDisallowedCrossOrigin(request, env)) {
+        return new Response(null, { status: 403, headers: baseSecurityHeaders() });
+      }
       return new Response(null, { status: 204, headers: corsHeaders(request, env) });
     }
 
+    // Minimal public health probe — zero project names, routes, or version fingerprints
     if (path === "/health" && request.method === "GET") {
-      return jsonResponse({
-        ok: true,
-        gateway: "api.bssgroupbd.com",
-        orchestrator: true,
-        projects: Object.keys(PROJECT_ROUTES),
-        timestamp: new Date().toISOString()
-      }, 200, request, env);
+      return jsonResponse({ ok: true }, 200, request, env);
     }
 
     if (path === "/command" && request.method === "POST") {
@@ -545,10 +664,45 @@ export default {
       return handleAiDiagnose(request, env);
     }
 
+    // Auth-protected live log & error readers (requires env.LOGS_KV binding + COMMAND_TOKEN)
+    if (path === "/logs" && request.method === "GET") {
+      if (isDisallowedCrossOrigin(request, env)) {
+        return jsonResponse({ ok: false, error: "Origin not allowed" }, 403, request, env);
+      }
+      const authErr = requireBearerSecret(request, env, ["COMMAND_TOKEN"]);
+      if (authErr) return authErr;
+      const result = await readLogs(env, "logs:requests");
+      return jsonResponse({ ok: true, ...result }, 200, request, env);
+    }
+
+    if (path === "/errors" && request.method === "GET") {
+      if (isDisallowedCrossOrigin(request, env)) {
+        return jsonResponse({ ok: false, error: "Origin not allowed" }, 403, request, env);
+      }
+      const authErr = requireBearerSecret(request, env, ["COMMAND_TOKEN"]);
+      if (authErr) return authErr;
+      const result = await readLogs(env, "logs:errors");
+      return jsonResponse({ ok: true, ...result }, 200, request, env);
+    }
+
     if (path === "/errors" && request.method === "POST") {
+      if (isDisallowedCrossOrigin(request, env)) {
+        return jsonResponse({ ok: false, error: "Origin not allowed" }, 403, request, env);
+      }
+      const authErr = requireBearerSecret(request, env, ["ERROR_INGEST_TOKEN", "COMMAND_TOKEN"]);
+      if (authErr) return authErr;
+      const raw = await readBoundedText(request);
+      if (!raw.ok) return jsonResponse({ ok: false, error: raw.error }, 413, request, env);
       try {
-        const errPayload = await request.json();
-        console.error("[BSS-ERRORS]", JSON.stringify(errPayload));
+        const errPayload = JSON.parse(raw.text);
+        const sanitized = {
+          project: String(errPayload?.project || "core").slice(0, 60),
+          severity: String(errPayload?.severity || "error").slice(0, 20),
+          title: String(errPayload?.title || "Runtime error").slice(0, 200),
+          message: String(errPayload?.message || "").slice(0, 1000)
+        };
+        console.error("[BSS-ERRORS]", JSON.stringify(sanitized));
+        await recordLog(env, "logs:errors", sanitized);
         return jsonResponse({ ok: true, logged: true }, 202, request, env);
       } catch {
         return jsonResponse({ ok: false, error: "Invalid error JSON" }, 400, request, env);
@@ -560,67 +714,88 @@ export default {
       const slug = match[1].toLowerCase();
       const route = PROJECT_ROUTES[slug];
       if (!route) {
-        return jsonResponse({ ok: false, error: \`Unknown project slug: \${slug}\` }, 404, request, env);
+        return jsonResponse({ ok: false, error: "Not found" }, 404, request, env);
       }
 
       if (request.method === "GET") {
-        const token = url.searchParams.get("hub.verify_token");
+        const token = url.searchParams.get("hub.verify_token") || "";
         const challenge = url.searchParams.get("hub.challenge") || "ok";
         const expected = env[route.verifyTokenEnv];
         if (!expected) {
-          return jsonResponse({ ok: false, error: \`Missing env var \${route.verifyTokenEnv}\` }, 500, request, env);
+          return jsonResponse({ ok: false, error: "Webhook verification not configured" }, 500, request, env);
         }
-        if (token === expected) {
-          return new Response(challenge, { status: 200, headers: corsHeaders(request, env) });
+        if (timingSafeEqualStr(token, expected)) {
+          return new Response(challenge, { status: 200, headers: baseSecurityHeaders() });
         }
-        return jsonResponse({ ok: false, error: "Invalid hub.verify_token" }, 403, request, env);
+        return jsonResponse({ ok: false, error: "Forbidden" }, 403, request, env);
       }
 
       if (request.method === "POST") {
         const expectedSecret = env[route.secretEnv];
-        const receivedSecret = request.headers.get("x-webhook-secret");
-        if (expectedSecret && !timingSafeEqualStr(receivedSecret, expectedSecret)) {
-          return jsonResponse({ ok: false, error: "Unauthorized: invalid x-webhook-secret" }, 401, request, env);
+        const allowUnsigned = env.ALLOW_UNSIGNED_WEBHOOKS === "true";
+        if (!expectedSecret && !allowUnsigned) {
+          return jsonResponse({ ok: false, error: "Webhook secret not configured" }, 500, request, env);
+        }
+        if (expectedSecret) {
+          const receivedSecret = request.headers.get("x-webhook-secret") || "";
+          if (!timingSafeEqualStr(receivedSecret, expectedSecret)) {
+            await recordLog(env, "logs:requests", { type: "webhook", project: slug, method: "POST", status: 401 });
+            return jsonResponse({ ok: false, error: "Unauthorized" }, 401, request, env);
+          }
         }
 
-        const rawBody = await request.text();
+        const raw = await readBoundedText(request);
+        if (!raw.ok) return jsonResponse({ ok: false, error: raw.error }, 413, request, env);
+
         const targetUrl = env[route.targetUrlEnv];
         if (!targetUrl) {
-          return jsonResponse({
-            ok: true,
-            received: true,
-            slug,
-            note: \`Set \${route.targetUrlEnv} to enable upstream forwarding.\`
-          }, 200, request, env);
+          await recordLog(env, "logs:requests", { type: "webhook", project: slug, method: "POST", status: 200 });
+          return jsonResponse({ ok: true, received: true }, 200, request, env);
+        }
+        if (!isSafeExternalHttpsTarget(targetUrl)) {
+          return jsonResponse({ ok: false, error: "Invalid upstream target configuration" }, 500, request, env);
         }
 
         try {
           const upstream = await fetch(targetUrl, {
             method: "POST",
+            redirect: "manual",
             headers: {
               "Content-Type": request.headers.get("Content-Type") || "application/json",
               "x-bss-project": slug
             },
-            body: rawBody
+            body: raw.text
           });
-          const upstreamText = await upstream.text();
+          await recordLog(env, "logs:requests", { type: "webhook", project: slug, method: "POST", status: upstream.status });
           if (!upstream.ok) {
             await sendAutoAlert(env, \`[BSSShell ERROR] Webhook forward \${slug} failed (HTTP \${upstream.status})\`).catch(() => null);
           }
           return jsonResponse({
             ok: upstream.ok,
-            slug,
-            upstreamStatus: upstream.status,
-            upstreamBody: upstreamText.slice(0, 1000)
-          }, upstream.status, request, env);
+            upstreamStatus: upstream.status
+          }, upstream.status >= 300 && upstream.status < 400 ? 502 : upstream.status, request, env);
         } catch (err) {
-          await sendAutoAlert(env, \`[BSSShell ERROR] Webhook \${slug} upstream error: \${err.message}\`).catch(() => null);
-          return jsonResponse({ ok: false, slug, error: "Upstream forward failed", detail: err.message }, 502, request, env);
+          console.error("[WEBHOOK_FORWARD_ERROR]", slug, err?.message || err);
+          await recordLog(env, "logs:requests", { type: "webhook", project: slug, method: "POST", status: 502 });
+          await sendAutoAlert(env, \`[BSSShell ERROR] Webhook \${slug} upstream error\`).catch(() => null);
+          return jsonResponse({ ok: false, error: "Upstream forward failed" }, 502, request, env);
         }
       }
     }
 
-    return jsonResponse({ ok: false, error: "Route not found" }, 404, request, env);
+    // Serve BSSShell panel static assets on "/" and SPA routes when env.ASSETS is bound (protect with Cloudflare Access!)
+    if (request.method === "GET" && env?.ASSETS && typeof env.ASSETS.fetch === "function") {
+      const assetRes = await env.ASSETS.fetch(request);
+      const headers = new Headers(assetRes.headers);
+      Object.entries(baseSecurityHeaders()).forEach(([k, v]) => headers.set(k, v));
+      if (url.pathname.startsWith("/assets/") && (assetRes.status === 200 || assetRes.status === 304)) {
+        headers.set("Cache-Control", "private, max-age=31536000, immutable");
+      }
+      return new Response(assetRes.body, { status: assetRes.status, headers });
+    }
+
+    // Silent 404 — never leak service banner, project list, or internal routes
+    return jsonResponse({ ok: false, error: "Not found" }, 404, request, env);
   }
 };
 `;
@@ -693,6 +868,9 @@ export function sanitizeBackup(state: WorkspaceState, stripSecrets: boolean): Wo
     clone.webhookBuilder.customHeaders = [];
     if (clone.commandGateway) {
       clone.commandGateway.token = '';
+    }
+    if (Array.isArray(clone.cloudflareAccounts)) {
+      clone.cloudflareAccounts = clone.cloudflareAccounts.map(acc => ({ ...acc, token: '' }));
     }
   }
   return clone;

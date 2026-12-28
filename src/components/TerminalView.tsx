@@ -12,6 +12,7 @@ interface TerminalViewProps {
   commandHistory: string[];
   builder: WebhookBuilderState;
   commandGateway: CommandGatewaySettings;
+  activeAccountLabel?: string;
   onUpdateBuilder: (patch: Partial<WebhookBuilderState>) => void;
   onOpenCommandGateway: () => void;
   onClearLogs: () => void;
@@ -44,6 +45,7 @@ export function TerminalView({
   commandHistory,
   builder,
   commandGateway,
+  activeAccountLabel,
   onUpdateBuilder,
   onOpenCommandGateway,
   onClearLogs,
@@ -207,7 +209,7 @@ export function TerminalView({
             className="btn-secondary rounded-lg px-3 py-2 text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap"
           >
             <KeyRound className="w-3.5 h-3.5" />
-            <span>Gateway:</span>
+            <span>{activeAccountLabel ? `CF: ${activeAccountLabel} ·` : 'Gateway:'}</span>
             <span style={{ color: commandGateway.simulateMode ? 'var(--accent-text)' : 'var(--success)' }}>
               {commandGateway.simulateMode ? 'Simulate' : 'Live'}
             </span>

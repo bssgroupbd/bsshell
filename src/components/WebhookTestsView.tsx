@@ -21,6 +21,8 @@ import type {
 import { GATEWAY_BASE, uid } from '../utils/bssLogic';
 import { fmtDateTime, fmtTime } from '../utils/formatters';
 import {
+  buildSuccessVsLatencyFromResults,
+  buildSuccessVsLatencyFromRuns,
   buildSuiteRunLatencySeries,
   computeWebhookTestStatusCounts,
   filterSuiteRuns,
@@ -32,6 +34,7 @@ import {
   type WebhookTestStatusFilter,
 } from '../utils/webhookTests';
 import { SuiteLatencyChart } from './SuiteLatencyChart';
+import { SuccessRateLatencyChart } from './SuccessRateLatencyChart';
 import { Modal } from './Modal';
 
 interface WebhookTestsViewProps {
@@ -127,6 +130,8 @@ export function WebhookTestsView({
   const filteredRuns = filterSuiteRuns(projectRuns, runStatusFilter, runLatencyFilter);
   const hasRunFilters = runStatusFilter !== 'all' || runLatencyFilter !== 'all';
   const runLatencySummary = buildSuiteRunLatencySeries(project.id, runs);
+  const runsDistributionSummary = buildSuccessVsLatencyFromRuns(project.id, runs);
+  const resultsDistributionSummary = buildSuccessVsLatencyFromResults(allTests, results);
 
   const triggerRowFlash = (updates: Array<{ id: string; passed: boolean }>) => {
     setFlashMap(prev => {
@@ -359,6 +364,13 @@ export function WebhookTestsView({
 
       {/* Suite Latency Trend Line Chart */}
       <SuiteLatencyChart projectId={project.id} summary={runLatencySummary} />
+
+      {/* Success Rate vs. Latency Distribution Chart */}
+      <SuccessRateLatencyChart
+        projectId={project.id}
+        runsSummary={runsDistributionSummary}
+        resultsSummary={resultsDistributionSummary}
+      />
 
       {/* Test Cases List */}
       <section className="surface-card rounded-xl overflow-hidden">

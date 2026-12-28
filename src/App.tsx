@@ -45,8 +45,18 @@ import { analyzeBug, GATEWAY_BASE, maskHeaders, slugify, uid } from './utils/bss
 import { downloadTextFile, fmtDateTime } from './utils/formatters';
 import { evaluateTestAssertion } from './utils/webhookTests';
 import {
+  buildHealthMatrixProbes,
+  evaluateHealthMatrixProbe,
+  makeHealthCellKey,
+  summarizeHealthMatrix,
+  type HealthMatrixCellResult,
+} from './utils/healthMatrix';
+import {
+  CF_ACCOUNT_TOKENS_SESSION_KEY,
   COMMAND_TOKEN_SESSION_KEY,
   deriveAiDiagnoseUrl,
+  ensureCloudflareAccounts,
+  extractAccountTokensForSession,
   formatCommandErrorDiagnostic,
   formatOrchestratorTerminalOutput,
   isSafeGitRef,
@@ -54,7 +64,9 @@ import {
   normalizeAiDiagnosis,
   parseOwnerRepo,
   resolveCommandTargetUrl,
+  resolveEffectiveCommandGateway,
   simulateOrchestratorAction,
+  stripNonPersistedAccountTokens,
   type OrchestratorAction,
 } from './utils/orchestrator';
 import { OverviewView } from './components/OverviewView';
@@ -74,30 +86,75 @@ import { CommandGatewayModal } from './components/CommandGatewayModal';
 import { Modal } from './components/Modal';
 import { ToastContainer, type ToastMessage } from './components/ToastContainer';
 
+function readSessionAccountTokens(): Record<string, string> {
+  try {
+    const raw = sessionStorage.getItem(CF_ACCOUNT_TOKENS_SESSION_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as unknown;
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      const clean: Record<string, string> = {};
+      for (const [k, v] of Object.entries(parsed)) {
+        if (typeof v === 'string' && v.trim()) clean[k] = v.trim();
+      }
+      return clean;
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return {};
+}
+
 function loadWorkspace(): WorkspaceState {
   const def = getDefaultState();
-  let sessionToken = '';
+  let legacySessionToken = '';
   try {
-    sessionToken = sessionStorage.getItem(COMMAND_TOKEN_SESSION_KEY) || '';
+    legacySessionToken = sessionStorage.getItem(COMMAND_TOKEN_SESSION_KEY) || '';
   } catch {
-    sessionToken = '';
+    legacySessionToken = '';
   }
+  const sessionTokenMap = readSessionAccountTokens();
+
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) {
+      const { accounts, defaultAccountId } = ensureCloudflareAccounts(
+        def,
+        sessionTokenMap,
+        legacySessionToken,
+      );
+      const defaultAcc = accounts.find(a => a.id === defaultAccountId) || accounts[0];
       return {
         ...def,
-        commandGateway: { ...def.commandGateway, token: sessionToken },
+        cloudflareAccounts: accounts,
+        defaultCloudflareAccountId: defaultAccountId,
+        commandGateway: {
+          ...def.commandGateway,
+          token: defaultAcc?.token || legacySessionToken,
+        },
       };
     }
     const parsed = JSON.parse(raw) as Partial<WorkspaceState>;
-    const mergedGateway: CommandGatewaySettings = {
+    const legacyGateway: CommandGatewaySettings = {
       ...def.commandGateway,
       ...(parsed.commandGateway || {}),
-      token:
-        parsed.commandGateway?.persistToken && parsed.commandGateway?.token
-          ? parsed.commandGateway.token
-          : sessionToken,
+    };
+    const { accounts, defaultAccountId } = ensureCloudflareAccounts(
+      {
+        cloudflareAccounts: parsed.cloudflareAccounts,
+        defaultCloudflareAccountId: parsed.defaultCloudflareAccountId,
+        commandGateway: legacyGateway,
+      },
+      sessionTokenMap,
+      legacySessionToken,
+    );
+    const defaultAcc = accounts.find(a => a.id === defaultAccountId) || accounts[0];
+    const mergedGateway: CommandGatewaySettings = {
+      ...legacyGateway,
+      gatewayUrl: defaultAcc?.gatewayUrl || legacyGateway.gatewayUrl,
+      fallbackUrl: defaultAcc?.fallbackUrl ?? legacyGateway.fallbackUrl,
+      useFallback: defaultAcc?.useFallback ?? legacyGateway.useFallback,
+      token: defaultAcc?.token || '',
+      persistToken: defaultAcc?.persistToken ?? legacyGateway.persistToken,
     };
     return {
       ...def,
@@ -114,11 +171,13 @@ function loadWorkspace(): WorkspaceState {
       webhookTestResults: parsed.webhookTestResults || {},
       webhookTestRuns: Array.isArray(parsed.webhookTestRuns) ? parsed.webhookTestRuns : [],
       commandGateway: mergedGateway,
+      cloudflareAccounts: accounts,
+      defaultCloudflareAccountId: defaultAccountId,
     };
   } catch {
     return {
       ...def,
-      commandGateway: { ...def.commandGateway, token: sessionToken },
+      commandGateway: { ...def.commandGateway, token: legacySessionToken },
     };
   }
 }
@@ -148,6 +207,10 @@ export default function App() {
   const [commandGatewayOpen, setCommandGatewayOpen] = useState(false);
   const [resetOpen, setResetOpen] = useState(false);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
+  const [matrixResults, setMatrixResults] = useState<Record<string, HealthMatrixCellResult>>({});
+  const [matrixRunningKeys, setMatrixRunningKeys] = useState<Set<string>>(new Set());
+  const [matrixSweeping, setMatrixSweeping] = useState(false);
+  const [matrixProgress, setMatrixProgress] = useState<{ done: number; total: number }>({ done: 0, total: 0 });
   const searchContainerRef = useRef<HTMLDivElement>(null);
 
   // Sync theme to <html>
@@ -155,11 +218,19 @@ export default function App() {
     document.documentElement.classList.toggle('dark', state.theme === 'dark');
   }, [state.theme]);
 
-  // Persist workspace to localStorage (keep command token in sessionStorage unless user opted in)
+  // Persist workspace to localStorage (keep account tokens in sessionStorage unless user opted in per account)
   useEffect(() => {
     try {
-      if (state.commandGateway.token) {
-        sessionStorage.setItem(COMMAND_TOKEN_SESSION_KEY, state.commandGateway.token);
+      const tokenMap = extractAccountTokensForSession(state.cloudflareAccounts);
+      if (Object.keys(tokenMap).length > 0) {
+        sessionStorage.setItem(CF_ACCOUNT_TOKENS_SESSION_KEY, JSON.stringify(tokenMap));
+      } else {
+        sessionStorage.removeItem(CF_ACCOUNT_TOKENS_SESSION_KEY);
+      }
+      const defaultAcc =
+        state.cloudflareAccounts.find(a => a.id === state.defaultCloudflareAccountId) || state.cloudflareAccounts[0];
+      if (defaultAcc?.token) {
+        sessionStorage.setItem(COMMAND_TOKEN_SESSION_KEY, defaultAcc.token);
       } else {
         sessionStorage.removeItem(COMMAND_TOKEN_SESSION_KEY);
       }
@@ -167,12 +238,14 @@ export default function App() {
       // Ignore storage restrictions
     }
     try {
-      const toStore: WorkspaceState = state.commandGateway.persistToken
-        ? state
-        : {
-            ...state,
-            commandGateway: { ...state.commandGateway, token: '' },
-          };
+      const sanitizedAccounts = stripNonPersistedAccountTokens(state.cloudflareAccounts);
+      const toStore: WorkspaceState = {
+        ...state,
+        cloudflareAccounts: sanitizedAccounts,
+        commandGateway: state.commandGateway.persistToken
+          ? state.commandGateway
+          : { ...state.commandGateway, token: '' },
+      };
       localStorage.setItem(STORAGE_KEY, JSON.stringify(toStore));
     } catch {
       // Ignore storage quota restrictions
@@ -201,6 +274,17 @@ export default function App() {
   const activeProject = useMemo(
     () => state.projects.find(p => p.id === state.activeProjectId) || state.projects[0] || null,
     [state.projects, state.activeProjectId],
+  );
+
+  const activeAccountResolved = useMemo(
+    () =>
+      resolveEffectiveCommandGateway(
+        state.commandGateway,
+        activeProject,
+        state.cloudflareAccounts,
+        state.defaultCloudflareAccountId,
+      ),
+    [state.commandGateway, activeProject, state.cloudflareAccounts, state.defaultCloudflareAccountId],
   );
 
   const openErrorCount = useMemo(
@@ -398,6 +482,102 @@ export default function App() {
     [appendLog],
   );
 
+  const handleChangeExecutionMode = useCallback((nextMode: 'SIM' | 'PROXY' | 'LIVE') => {
+    setState(prev => ({
+      ...prev,
+      webhookBuilder: {
+        ...prev.webhookBuilder,
+        simulateMode: nextMode === 'SIM',
+        useServerProxy: nextMode === 'PROXY',
+      },
+    }));
+  }, []);
+
+  const handleRunHealthMatrix = useCallback(
+    async (targetProjects: Project[]) => {
+      if (matrixSweeping) return;
+      const active = targetProjects.filter(p => !p.archived);
+      const probes = active.flatMap(p => buildHealthMatrixProbes(p)).filter(pr => pr.configured);
+      if (!probes.length) {
+        addToast('No active project endpoints available to test', 'warning');
+        return;
+      }
+
+      const projectById = new Map(active.map(p => [p.id, p]));
+      const runningSet = new Set(probes.map(pr => makeHealthCellKey(pr.projectId, pr.key)));
+      const collected: Record<string, HealthMatrixCellResult> = {};
+      let done = 0;
+
+      setMatrixSweeping(true);
+      setMatrixRunningKeys(runningSet);
+      setMatrixProgress({ done: 0, total: probes.length });
+
+      const modeLabel = state.webhookBuilder.simulateMode
+        ? 'SIM'
+        : state.webhookBuilder.useServerProxy
+          ? 'PROXY'
+          : 'LIVE';
+      addToast(`Testing ${probes.length} endpoints across ${active.length} active projects (${modeLabel})…`, 'info');
+
+      try {
+        const concurrency = Math.min(4, probes.length);
+        let cursor = 0;
+        const workers = Array.from({ length: concurrency }, async () => {
+          while (cursor < probes.length) {
+            const idx = cursor++;
+            const probe = probes[idx];
+            const cellKey = makeHealthCellKey(probe.projectId, probe.key);
+            const proj = projectById.get(probe.projectId) || null;
+            const outcome = await executeRequest({
+              project: proj,
+              method: probe.method,
+              url: probe.url,
+              headers: probe.headers,
+              payload: probe.body ?? null,
+              simulate: state.webhookBuilder.simulateMode,
+              useServerProxy: state.webhookBuilder.useServerProxy,
+              label: `Health matrix: ${probe.label}`,
+            });
+            const cell = evaluateHealthMatrixProbe(probe, outcome);
+            collected[cellKey] = cell;
+            done += 1;
+
+            setMatrixResults(prev => ({ ...prev, [cellKey]: cell }));
+            setMatrixRunningKeys(prev => {
+              const next = new Set(prev);
+              next.delete(cellKey);
+              return next;
+            });
+            setMatrixProgress({ done, total: probes.length });
+          }
+        });
+
+        await Promise.all(workers);
+        const summary = summarizeHealthMatrix(active, collected);
+        if (summary.downProjects > 0) {
+          addToast(
+            `Health matrix: ${summary.healthyProjects} healthy, ${summary.degradedProjects} degraded, ${summary.downProjects} down`,
+            'error',
+          );
+        } else if (summary.degradedProjects > 0) {
+          addToast(
+            `Health matrix: ${summary.healthyProjects} healthy, ${summary.degradedProjects} degraded (${summary.passRate ?? 0}% pass)`,
+            'warning',
+          );
+        } else {
+          addToast(
+            `All ${summary.healthyProjects} active projects healthy (${summary.passRate ?? 100}% pass · avg ${summary.avgLatencyMs ?? 0}ms)`,
+            'success',
+          );
+        }
+      } finally {
+        setMatrixRunningKeys(new Set());
+        setMatrixSweeping(false);
+      }
+    },
+    [addToast, executeRequest, matrixSweeping, state.webhookBuilder.simulateMode, state.webhookBuilder.useServerProxy],
+  );
+
   const executeOrchestratorCommand = useCallback(
     async ({
       action,
@@ -408,7 +588,14 @@ export default function App() {
       payload: Record<string, unknown>;
       project: Project | null;
     }): Promise<{ ok: boolean; status: number; latencyMs: number; body: Record<string, unknown>; simulated: boolean; errorMessage?: string }> => {
-      const gw = state.commandGateway;
+      const resolved = resolveEffectiveCommandGateway(
+        state.commandGateway,
+        project,
+        state.cloudflareAccounts,
+        state.defaultCloudflareAccountId,
+      );
+      const gw = resolved.gateway;
+      const accountLabel = resolved.account?.label || 'Default';
       const baseTarget = resolveCommandTargetUrl(gw);
       const targetUrl = action === 'diagnose' ? deriveAiDiagnoseUrl(baseTarget) : baseTarget;
       const start = performance.now();
@@ -503,7 +690,11 @@ export default function App() {
 
       const latencyMs = Math.round(performance.now() - start);
       const ok = status >= 200 && status < 300;
-      const modeLabel = isSim ? 'SIM' : gw.useFallback && gw.fallbackUrl ? 'LIVE · FALLBACK' : 'LIVE';
+      const modeLabel = isSim
+        ? `SIM · ${accountLabel}`
+        : gw.useFallback && gw.fallbackUrl
+          ? `LIVE · ${accountLabel} (FALLBACK)`
+          : `LIVE · ${accountLabel}`;
 
       const record: RequestRecord = {
         id: uid('req'),
@@ -538,7 +729,7 @@ export default function App() {
 
       return { ok, status, latencyMs, body: responseBody, simulated: isSim, errorMessage };
     },
-    [state.commandGateway],
+    [state.commandGateway, state.cloudflareAccounts, state.defaultCloudflareAccountId],
   );
 
   const runLiveAiDiagnose = useCallback(
@@ -666,6 +857,7 @@ export default function App() {
           [
             `Project:      ${p.name} (${p.slug})`,
             `Environment:  ${p.env}${p.archived ? ' [archived]' : ''}`,
+            `CF Account:   ${activeAccountResolved.account?.label || 'Default'} → ${resolveCommandTargetUrl(activeAccountResolved.gateway)}`,
             `Gateway URL:  ${p.gatewayUrl}`,
             `Fallback:     ${p.fallbackWorkerUrl || '(none)'}`,
             `Last Ping:    ${p.lastPingAt ? `${fmtDateTime(p.lastPingAt)} (${p.lastStatus} · ${p.lastLatencyMs}ms)` : 'Never'}`,
@@ -813,8 +1005,9 @@ export default function App() {
             `  ${prefix}_TARGET_URL     = ${p.erpTargetUrl ? '(set)' : '(not set)'}`,
             `  GitHub Repo              = ${p.githubRepo || '(not set)'}`,
             `  Default Workflow         = ${p.defaultWorkflow || 'deploy.yml'}`,
+            `  CF Account Profile       = ${activeAccountResolved.account?.label || 'Default'}`,
             `  Command Gateway Mode     = ${state.commandGateway.simulateMode ? 'SIM (Dry-Run)' : 'LIVE'}`,
-            `  Command Gateway URL      = ${resolveCommandTargetUrl(state.commandGateway)}`,
+            `  Command Gateway URL      = ${resolveCommandTargetUrl(activeAccountResolved.gateway)}`,
           ].join('\n'),
         );
       } else if (cmd === 'curl') {
@@ -838,7 +1031,7 @@ export default function App() {
         appendLog('error', `Unknown command: "${cmd}". Type "help" for available commands.`);
       }
     },
-    [activeProject, appendLog, executeOrchestratorCommand, executeRequest, state],
+    [activeAccountResolved, activeProject, appendLog, executeOrchestratorCommand, executeRequest, state],
   );
 
   // Global search results
@@ -1270,6 +1463,8 @@ export default function App() {
             <OverviewView
               projects={state.projects}
               activeProjectId={state.activeProjectId}
+              cloudflareAccounts={state.cloudflareAccounts}
+              defaultCloudflareAccountId={state.defaultCloudflareAccountId}
               errors={state.errors}
               requestHistory={state.requestHistory}
               searchFilter={searchQuery}
@@ -1337,6 +1532,26 @@ export default function App() {
                 });
                 if (target) addToast(`Deleted ${target.name}`, 'info');
               }}
+              onOpenProjectTests={projectId =>
+                setState(prev => ({ ...prev, activeProjectId: projectId, activeModule: 'tests' }))
+              }
+              executionMode={
+                state.webhookBuilder.simulateMode
+                  ? 'SIM'
+                  : state.webhookBuilder.useServerProxy
+                    ? 'PROXY'
+                    : 'LIVE'
+              }
+              onChangeExecutionMode={handleChangeExecutionMode}
+              matrixResults={matrixResults}
+              matrixRunningKeys={matrixRunningKeys}
+              matrixSweeping={matrixSweeping}
+              matrixProgress={matrixProgress}
+              onRunHealthMatrix={handleRunHealthMatrix}
+              onClearHealthMatrix={() => {
+                setMatrixResults({});
+                setMatrixProgress({ done: 0, total: 0 });
+              }}
               onToast={addToast}
             />
           )}
@@ -1348,7 +1563,8 @@ export default function App() {
               logs={state.terminalLogs}
               commandHistory={state.commandHistory}
               builder={state.webhookBuilder}
-              commandGateway={state.commandGateway}
+              commandGateway={activeAccountResolved.gateway}
+              activeAccountLabel={activeAccountResolved.account?.label}
               onUpdateBuilder={(patch: Partial<WebhookBuilderState>) =>
                 setState(prev => ({ ...prev, webhookBuilder: { ...prev.webhookBuilder, ...patch } }))
               }
@@ -1570,7 +1786,8 @@ export default function App() {
             <AdvisorView
               project={activeProject}
               draft={state.advisorDraft}
-              commandGateway={state.commandGateway}
+              commandGateway={activeAccountResolved.gateway}
+              activeAccountLabel={activeAccountResolved.account?.label}
               onUpdateDraft={patch =>
                 setState(prev => ({ ...prev, advisorDraft: { ...prev.advisorDraft, ...patch } }))
               }
@@ -1632,6 +1849,8 @@ export default function App() {
             <GatewayView
               projects={state.projects}
               activeProject={activeProject}
+              cloudflareAccounts={state.cloudflareAccounts}
+              defaultCloudflareAccountId={state.defaultCloudflareAccountId}
               activeTab={state.gatewayTab}
               envChecked={state.envChecked}
               onChangeTab={tab => setState(prev => ({ ...prev, gatewayTab: tab }))}
@@ -1706,6 +1925,8 @@ export default function App() {
         open={projectModalOpen}
         project={editingProject}
         existingProjects={state.projects}
+        cloudflareAccounts={state.cloudflareAccounts}
+        defaultCloudflareAccountId={state.defaultCloudflareAccountId}
         onClose={() => setProjectModalOpen(false)}
         onSave={handleSaveProject}
         onToast={addToast}
@@ -1715,7 +1936,33 @@ export default function App() {
         open={backupOpen}
         state={state}
         onClose={() => setBackupOpen(false)}
-        onRestore={parsed => setState({ ...getDefaultState(), ...parsed })}
+        onRestore={parsed => {
+          const def = getDefaultState();
+          const legacyGateway: CommandGatewaySettings = {
+            ...def.commandGateway,
+            ...(parsed.commandGateway || {}),
+          };
+          const { accounts, defaultAccountId } = ensureCloudflareAccounts({
+            cloudflareAccounts: parsed.cloudflareAccounts,
+            defaultCloudflareAccountId: parsed.defaultCloudflareAccountId,
+            commandGateway: legacyGateway,
+          });
+          const defaultAcc = accounts.find(a => a.id === defaultAccountId) || accounts[0];
+          setState({
+            ...def,
+            ...parsed,
+            cloudflareAccounts: accounts,
+            defaultCloudflareAccountId: defaultAccountId,
+            commandGateway: {
+              ...legacyGateway,
+              gatewayUrl: defaultAcc?.gatewayUrl || legacyGateway.gatewayUrl,
+              fallbackUrl: defaultAcc?.fallbackUrl ?? legacyGateway.fallbackUrl,
+              useFallback: defaultAcc?.useFallback ?? legacyGateway.useFallback,
+              token: defaultAcc?.token || legacyGateway.token,
+              persistToken: defaultAcc?.persistToken ?? legacyGateway.persistToken,
+            },
+          });
+        }}
         onToast={addToast}
       />
 
@@ -1724,17 +1971,49 @@ export default function App() {
       <CommandGatewayModal
         open={commandGatewayOpen}
         settings={state.commandGateway}
+        accounts={state.cloudflareAccounts}
+        defaultAccountId={state.defaultCloudflareAccountId}
+        projects={state.projects}
+        initialAccountId={activeAccountResolved.account?.id}
         onClose={() => setCommandGatewayOpen(false)}
-        onSave={next =>
-          setState(prev => ({
-            ...prev,
-            commandGateway: next,
-            advisorDraft: {
-              ...prev.advisorDraft,
-              proxyUrl: deriveAiDiagnoseUrl(resolveCommandTargetUrl(next)),
-            },
-          }))
-        }
+        onSave={({ simulateMode, autoAlert, accounts, defaultAccountId }) => {
+          const validIds = new Set(accounts.map(a => a.id));
+          const defaultAcc = accounts.find(a => a.id === defaultAccountId) || accounts[0];
+          const syncedGateway: CommandGatewaySettings = {
+            gatewayUrl: defaultAcc?.gatewayUrl || state.commandGateway.gatewayUrl,
+            fallbackUrl: defaultAcc?.fallbackUrl || '',
+            useFallback: Boolean(defaultAcc?.useFallback && defaultAcc?.fallbackUrl),
+            token: defaultAcc?.token || '',
+            persistToken: Boolean(defaultAcc?.persistToken),
+            simulateMode,
+            autoAlert,
+          };
+          setState(prev => {
+            const nextProjects = prev.projects.map(p =>
+              p.cloudflareAccountId && !validIds.has(p.cloudflareAccountId)
+                ? { ...p, cloudflareAccountId: defaultAccountId }
+                : p,
+            );
+            const activeProj = nextProjects.find(p => p.id === prev.activeProjectId) || nextProjects[0] || null;
+            const nextActiveResolved = resolveEffectiveCommandGateway(
+              syncedGateway,
+              activeProj,
+              accounts,
+              defaultAccountId,
+            );
+            return {
+              ...prev,
+              projects: nextProjects,
+              cloudflareAccounts: accounts,
+              defaultCloudflareAccountId: defaultAccountId,
+              commandGateway: syncedGateway,
+              advisorDraft: {
+                ...prev.advisorDraft,
+                proxyUrl: deriveAiDiagnoseUrl(resolveCommandTargetUrl(nextActiveResolved.gateway)),
+              },
+            };
+          });
+        }}
         onOpenSecretsChecklist={() =>
           setState(prev => ({ ...prev, activeModule: 'gateway', gatewayTab: 'secrets' }))
         }
@@ -1759,6 +2038,7 @@ export default function App() {
               onClick={() => {
                 try {
                   sessionStorage.removeItem(COMMAND_TOKEN_SESSION_KEY);
+                  sessionStorage.removeItem(CF_ACCOUNT_TOKENS_SESSION_KEY);
                 } catch {
                   // Ignore storage errors
                 }

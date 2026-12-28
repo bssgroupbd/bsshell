@@ -140,15 +140,20 @@ async function startServer() {
   const app = express();
   app.set('trust proxy', 1);
 
+  app.use((_req: Request, res: Response, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    next();
+  });
+
   app.use('/api/video/analyze', express.raw({ type: ['video/*', 'application/octet-stream'], limit: '25mb' }));
   app.use(express.json({ limit: '4mb' }));
 
   app.get('/api/health', (_req: Request, res: Response) => {
+    res.setHeader('Cache-Control', 'no-store');
     res.json({
       ok: true,
-      service: 'bssshell-server',
-      videoModel: 'gemini-4-neon',
-      geminiConfigured: Boolean(process.env.GEMINI_API_KEY?.trim()),
       timestamp: new Date().toISOString(),
     });
   });

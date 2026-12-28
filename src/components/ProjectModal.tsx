@@ -1,19 +1,31 @@
 import { useState, useEffect, type FormEvent } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
-import type { Project, ProjectEnv } from '../types';
+import type { CloudflareAccountProfile, Project, ProjectEnv } from '../types';
 import { GATEWAY_BASE, slugify } from '../utils/bssLogic';
+import { getUrlHost, resolveCommandTargetUrl } from '../utils/orchestrator';
 import { Modal } from './Modal';
 
 interface ProjectModalProps {
   open: boolean;
   project: Project | null;
   existingProjects: Project[];
+  cloudflareAccounts: CloudflareAccountProfile[];
+  defaultCloudflareAccountId: string;
   onClose: () => void;
   onSave: (data: Omit<Project, 'id' | 'status' | 'archived' | 'lastPingAt' | 'lastLatencyMs' | 'lastStatus'>, existingId: string | null) => void;
   onToast: (message: string, type: 'success' | 'error' | 'warning' | 'info') => void;
 }
 
-export function ProjectModal({ open, project, existingProjects, onClose, onSave, onToast }: ProjectModalProps) {
+export function ProjectModal({
+  open,
+  project,
+  existingProjects,
+  cloudflareAccounts,
+  defaultCloudflareAccountId,
+  onClose,
+  onSave,
+  onToast,
+}: ProjectModalProps) {
   const isEdit = Boolean(project);
   const [name, setName] = useState('');
   const [slug, setSlug] = useState('');
@@ -26,6 +38,7 @@ export function ProjectModal({ open, project, existingProjects, onClose, onSave,
   const [githubUrl, setGithubUrl] = useState('');
   const [githubRepo, setGithubRepo] = useState('');
   const [defaultWorkflow, setDefaultWorkflow] = useState('deploy.yml');
+  const [cloudflareAccountId, setCloudflareAccountId] = useState(defaultCloudflareAccountId);
   const [notes, setNotes] = useState('');
   const [slugTouched, setSlugTouched] = useState(false);
   const [gwTouched, setGwTouched] = useState(false);
@@ -45,12 +58,17 @@ export function ProjectModal({ open, project, existingProjects, onClose, onSave,
     setGithubUrl(project?.githubUrl ?? '');
     setGithubRepo(project?.githubRepo ?? '');
     setDefaultWorkflow(project?.defaultWorkflow ?? 'deploy.yml');
+    const validAccount =
+      project?.cloudflareAccountId && cloudflareAccounts.some(a => a.id === project.cloudflareAccountId)
+        ? project.cloudflareAccountId
+        : defaultCloudflareAccountId;
+    setCloudflareAccountId(validAccount);
     setNotes(project?.notes ?? '');
     setSlugTouched(Boolean(project));
     setGwTouched(Boolean(project?.gatewayUrl));
     setShowVerify(false);
     setShowSecret(false);
-  }, [open, project]);
+  }, [open, project, cloudflareAccounts, defaultCloudflareAccountId]);
 
   const handleNameChange = (value: string) => {
     setName(value);
@@ -96,6 +114,7 @@ export function ProjectModal({ open, project, existingProjects, onClose, onSave,
         githubUrl: githubUrl.trim(),
         githubRepo: githubRepo.trim(),
         defaultWorkflow: defaultWorkflow.trim() || 'deploy.yml',
+        cloudflareAccountId: cloudflareAccountId || defaultCloudflareAccountId,
         env,
         notes: notes.trim(),
       },
@@ -186,6 +205,36 @@ export function ProjectModal({ open, project, existingProjects, onClose, onSave,
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div>
+            <label htmlFor="proj-cf-account" className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+              Cloudflare account profile
+            </label>
+            <select
+              id="proj-cf-account"
+              value={cloudflareAccountId}
+              onChange={e => setCloudflareAccountId(e.target.value)}
+              className="input-base rounded-lg px-3 py-2 text-sm w-full"
+            >
+              {cloudflareAccounts.map(acc => (
+                <option key={acc.id} value={acc.id}>
+                  {acc.label}
+                  {acc.id === defaultCloudflareAccountId ? ' (Default)' : ''}
+                  {acc.gatewayUrl ? ` — ${getUrlHost(acc.gatewayUrl)}` : ''}
+                </option>
+              ))}
+            </select>
+            {(() => {
+              const selectedAcc =
+                cloudflareAccounts.find(a => a.id === cloudflareAccountId) ||
+                cloudflareAccounts.find(a => a.id === defaultCloudflareAccountId);
+              if (!selectedAcc) return null;
+              return (
+                <p className="text-[11px] font-mono-tabular text-[var(--text-muted)] mt-1 truncate">
+                  Commands route to: {resolveCommandTargetUrl(selectedAcc)}
+                </p>
+              );
+            })()}
+          </div>
+          <div>
             <label htmlFor="proj-fallback" className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
               Fallback worker URL
             </label>
@@ -197,18 +246,19 @@ export function ProjectModal({ open, project, existingProjects, onClose, onSave,
               className="input-base rounded-lg px-3 py-2 text-sm font-mono-tabular w-full"
             />
           </div>
-          <div>
-            <label htmlFor="proj-erp" className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
-              ERP / target forwarding URL
-            </label>
-            <input
-              id="proj-erp"
-              value={erpTargetUrl}
-              onChange={e => setErpTargetUrl(e.target.value)}
-              placeholder="https://erp.example.com/hook"
-              className="input-base rounded-lg px-3 py-2 text-sm font-mono-tabular w-full"
-            />
-          </div>
+        </div>
+
+        <div>
+          <label htmlFor="proj-erp" className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+            ERP / target forwarding URL
+          </label>
+          <input
+            id="proj-erp"
+            value={erpTargetUrl}
+            onChange={e => setErpTargetUrl(e.target.value)}
+            placeholder="https://erp.example.com/hook"
+            className="input-base rounded-lg px-3 py-2 text-sm font-mono-tabular w-full"
+          />
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">

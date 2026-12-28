@@ -378,3 +378,180 @@ export function filterSuiteRuns(
   });
 }
 
+export type LatencyBucketId = 'lt100' | '100to249' | '250to499' | 'gte500';
+
+export interface LatencyBucketStat {
+  id: LatencyBucketId;
+  label: string;
+  count: number;
+  passed: number;
+  failed: number;
+  totalChecks: number;
+  successRate: number | null;
+}
+
+export interface SuccessVsLatencyPoint {
+  id: string;
+  label: string;
+  latencyMs: number;
+  successRate: number;
+  passed: number;
+  failed: number;
+  total: number;
+  mode: 'SIM' | 'LIVE' | 'PROXY';
+  ranAt: string;
+  tone: 'pass' | 'partial' | 'fail';
+  detail: string;
+}
+
+export interface SuccessVsLatencySummary {
+  points: SuccessVsLatencyPoint[];
+  buckets: LatencyBucketStat[];
+  avgLatencyMs: number;
+  overallSuccessRate: number | null;
+  passAvgLatencyMs: number | null;
+  failAvgLatencyMs: number | null;
+  minLatencyMs: number;
+  maxLatencyMs: number;
+}
+
+const LATENCY_BUCKET_DEFS: Array<{ id: LatencyBucketId; label: string; matches: (ms: number) => boolean }> = [
+  { id: 'lt100', label: '<100ms', matches: ms => ms < 100 },
+  { id: '100to249', label: '100–249ms', matches: ms => ms >= 100 && ms < 250 },
+  { id: '250to499', label: '250–499ms', matches: ms => ms >= 250 && ms < 500 },
+  { id: 'gte500', label: '≥500ms', matches: ms => ms >= 500 },
+];
+
+function summarizeSuccessVsLatency(points: SuccessVsLatencyPoint[]): SuccessVsLatencySummary {
+  const buckets: LatencyBucketStat[] = LATENCY_BUCKET_DEFS.map(def => ({
+    id: def.id,
+    label: def.label,
+    count: 0,
+    passed: 0,
+    failed: 0,
+    totalChecks: 0,
+    successRate: null,
+  }));
+
+  if (!points.length) {
+    return {
+      points: [],
+      buckets,
+      avgLatencyMs: 0,
+      overallSuccessRate: null,
+      passAvgLatencyMs: null,
+      failAvgLatencyMs: null,
+      minLatencyMs: 0,
+      maxLatencyMs: 0,
+    };
+  }
+
+  let totalPassed = 0;
+  let totalChecks = 0;
+  const passLatencies: number[] = [];
+  const failLatencies: number[] = [];
+
+  for (const pt of points) {
+    totalPassed += pt.passed;
+    totalChecks += pt.total;
+    if (pt.failed === 0 && pt.total > 0) passLatencies.push(pt.latencyMs);
+    else failLatencies.push(pt.latencyMs);
+
+    const defIndex = LATENCY_BUCKET_DEFS.findIndex(d => d.matches(pt.latencyMs));
+    const bucket = buckets[defIndex >= 0 ? defIndex : buckets.length - 1];
+    bucket.count += 1;
+    bucket.passed += pt.passed;
+    bucket.failed += pt.failed;
+    bucket.totalChecks += pt.total;
+  }
+
+  for (const bucket of buckets) {
+    bucket.successRate =
+      bucket.totalChecks > 0 ? Math.round((bucket.passed / bucket.totalChecks) * 100) : null;
+  }
+
+  const allLatencies = points.map(p => p.latencyMs);
+  const avgLatencyMs = Math.round(allLatencies.reduce((sum, v) => sum + v, 0) / allLatencies.length);
+  const overallSuccessRate = totalChecks > 0 ? Math.round((totalPassed / totalChecks) * 100) : null;
+  const passAvgLatencyMs = passLatencies.length
+    ? Math.round(passLatencies.reduce((sum, v) => sum + v, 0) / passLatencies.length)
+    : null;
+  const failAvgLatencyMs = failLatencies.length
+    ? Math.round(failLatencies.reduce((sum, v) => sum + v, 0) / failLatencies.length)
+    : null;
+
+  return {
+    points,
+    buckets,
+    avgLatencyMs,
+    overallSuccessRate,
+    passAvgLatencyMs,
+    failAvgLatencyMs,
+    minLatencyMs: Math.min(...allLatencies),
+    maxLatencyMs: Math.max(...allLatencies),
+  };
+}
+
+export function buildSuccessVsLatencyFromRuns(
+  projectId: string,
+  runs: import('../types').WebhookTestSuiteRun[],
+  limit = 24,
+): SuccessVsLatencySummary {
+  const matching = runs
+    .filter(r => r.projectId === projectId && typeof r.avgLatencyMs === 'number' && Number.isFinite(r.avgLatencyMs))
+    .slice(0, limit)
+    .reverse();
+
+  const points: SuccessVsLatencyPoint[] = matching.map((r, idx) => {
+    const total = Math.max(0, r.total);
+    const passed = Math.max(0, Math.min(total || r.passed, r.passed));
+    const failed = Math.max(0, r.failed);
+    const successRate = total > 0 ? Math.round((passed / total) * 100) : 0;
+    const tone: SuccessVsLatencyPoint['tone'] =
+      failed === 0 && total > 0 ? 'pass' : passed > 0 ? 'partial' : 'fail';
+    return {
+      id: r.id,
+      label: `Run #${idx + 1}`,
+      latencyMs: Math.max(0, Math.round(r.avgLatencyMs)),
+      successRate,
+      passed,
+      failed,
+      total,
+      mode: r.mode,
+      ranAt: r.ranAt,
+      tone,
+      detail: `${passed}/${total} assertions passed`,
+    };
+  });
+
+  return summarizeSuccessVsLatency(points);
+}
+
+export function buildSuccessVsLatencyFromResults(
+  tests: WebhookTestCase[],
+  results: Record<string, WebhookTestResult>,
+): SuccessVsLatencySummary {
+  const points: SuccessVsLatencyPoint[] = [];
+
+  for (const tc of tests) {
+    const res = results[tc.id];
+    if (!res || typeof res.latencyMs !== 'number' || !Number.isFinite(res.latencyMs)) continue;
+    points.push({
+      id: res.testId,
+      label: `${tc.method} ${tc.name}`,
+      latencyMs: Math.max(0, Math.round(res.latencyMs)),
+      successRate: res.passed ? 100 : 0,
+      passed: res.passed ? 1 : 0,
+      failed: res.passed ? 0 : 1,
+      total: 1,
+      mode: res.mode,
+      ranAt: res.ranAt,
+      tone: res.passed ? 'pass' : 'fail',
+      detail: res.detail,
+    });
+  }
+
+  return summarizeSuccessVsLatency(points);
+}
+
+

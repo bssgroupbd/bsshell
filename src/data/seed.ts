@@ -115,6 +115,7 @@ export function getDefaultState(): WorkspaceState {
         githubUrl: '',
         githubRepo: '',
         defaultWorkflow: 'deploy.yml',
+        cloudflareAccountId: 'cf_primary',
         env: 'prod',
         status: 'active',
         archived: false,
@@ -135,6 +136,7 @@ export function getDefaultState(): WorkspaceState {
         githubUrl: '',
         githubRepo: '',
         defaultWorkflow: 'deploy.yml',
+        cloudflareAccountId: 'cf_primary',
         env: 'prod',
         status: 'active',
         archived: false,
@@ -523,5 +525,18 @@ export function getDefaultState(): WorkspaceState {
       autoAlert: false,
       persistToken: false,
     },
+    cloudflareAccounts: [
+      {
+        id: 'cf_primary',
+        label: 'BSS Primary',
+        accountHint: 'api.bssgroupbd.com',
+        gatewayUrl: 'https://api.bssgroupbd.com/command',
+        fallbackUrl: '',
+        useFallback: false,
+        token: '',
+        persistToken: false,
+      },
+    ],
+    defaultCloudflareAccountId: 'cf_primary',
   };
 }
