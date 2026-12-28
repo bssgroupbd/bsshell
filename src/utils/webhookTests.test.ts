@@ -8,6 +8,7 @@ import {
   filterSuiteRuns,
   filterWebhookTests,
   getDefaultWebhookTestSuite,
+  matchesLatencyRange,
 } from './webhookTests';
 import { getDefaultState } from '../data/seed';
 
@@ -93,31 +94,45 @@ test('buildSuiteRunLatencySeries orders runs chronologically and computes summar
   assert.equal(empty.deltaMs, 0);
 });
 
-test('computeWebhookTestStatusCounts and filterWebhookTests filter by query, status, and method', () => {
+test('computeWebhookTestStatusCounts and filterWebhookTests filter by query, status, method, and latency range', () => {
   const state = getDefaultState();
   const suite = getDefaultWebhookTestSuite(state.projects[0]);
-  const [health, verifyOk, verifyBad] = suite;
+  const [health, verifyOk, verifyBad, postOk] = suite;
 
   const results = {
     [health.id]: evaluateTestAssertion(health, { status: 200, responseText: '{"ok":true}', latencyMs: 85, mode: 'SIM' }),
     [verifyOk.id]: evaluateTestAssertion(verifyOk, { status: 500, responseText: 'err', latencyMs: 140, mode: 'SIM' }),
     [verifyBad.id]: evaluateTestAssertion(verifyBad, { status: 403, responseText: 'forbidden', latencyMs: 90, mode: 'SIM' }),
+    [postOk.id]: evaluateTestAssertion(postOk, { status: 200, responseText: '{"ok":true}', latencyMs: 620, mode: 'SIM' }),
   };
 
   const counts = computeWebhookTestStatusCounts(suite, results);
-  assert.deepEqual(counts, { all: 5, pass: 2, fail: 1, pending: 2 });
+  assert.deepEqual(counts, { all: 5, pass: 3, fail: 1, pending: 1 });
 
-  assert.equal(filterWebhookTests(suite, results, { query: '', status: 'pass' }).length, 2);
+  assert.equal(filterWebhookTests(suite, results, { query: '', status: 'pass' }).length, 3);
   assert.equal(filterWebhookTests(suite, results, { query: '', status: 'fail' }).length, 1);
-  assert.equal(filterWebhookTests(suite, results, { query: '', status: 'pending' }).length, 2);
+  assert.equal(filterWebhookTests(suite, results, { query: '', status: 'pending' }).length, 1);
   assert.equal(filterWebhookTests(suite, results, { query: 'cors', status: 'all' }).length, 1);
   assert.equal(filterWebhookTests(suite, results, { query: 'http 500', status: 'fail' }).length, 1);
   assert.equal(filterWebhookTests(suite, results, { query: '', status: 'all', method: 'POST' }).length, 1);
   assert.equal(filterWebhookTests(suite, results, { query: 'verify', status: 'pass', method: 'GET' }).length, 1);
   assert.equal(filterWebhookTests(suite, results, { query: 'nonexistent', status: 'all' }).length, 0);
+
+  // Latency range assertions
+  assert.equal(matchesLatencyRange(undefined, 'all'), true);
+  assert.equal(matchesLatencyRange(undefined, 'lt100'), false);
+  assert.equal(matchesLatencyRange(99, 'lt100'), true);
+  assert.equal(matchesLatencyRange(100, 'lt100'), false);
+  assert.equal(matchesLatencyRange(499, 'lt500'), true);
+  assert.equal(matchesLatencyRange(500, 'lt500'), false);
+  assert.equal(matchesLatencyRange(500, 'gte500'), true);
+
+  assert.equal(filterWebhookTests(suite, results, { query: '', status: 'all', latency: 'lt100' }).length, 2);
+  assert.equal(filterWebhookTests(suite, results, { query: '', status: 'all', latency: 'lt500' }).length, 3);
+  assert.equal(filterWebhookTests(suite, results, { query: '', status: 'all', latency: 'gte500' }).length, 1);
 });
 
-test('filterSuiteRuns narrows suite runs by pass/fail status', () => {
+test('filterSuiteRuns narrows suite runs by pass/fail status and latency range', () => {
   const state = getDefaultState();
   const minmaxRuns = state.webhookTestRuns.filter(r => r.projectId === 'proj_minmax');
   assert.equal(filterSuiteRuns(minmaxRuns, 'all').length, minmaxRuns.length);
@@ -127,5 +142,11 @@ test('filterSuiteRuns narrows suite runs by pass/fail status', () => {
     filterSuiteRuns(minmaxRuns, 'pass').length + filterSuiteRuns(minmaxRuns, 'fail').length,
     minmaxRuns.length,
   );
+
+  // Verify latency buckets across all seeded runs (includes 96ms for BSS Core)
+  const bssRuns = state.webhookTestRuns.filter(r => r.projectId === 'proj_bss');
+  assert.equal(filterSuiteRuns(bssRuns, 'all', 'lt100').length, 1);
+  assert.equal(filterSuiteRuns(bssRuns, 'all', 'lt500').length, 2);
+  assert.equal(filterSuiteRuns(bssRuns, 'all', 'gte500').length, 0);
 });
 

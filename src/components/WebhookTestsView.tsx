@@ -27,6 +27,7 @@ import {
   filterWebhookTests,
   getDefaultWebhookTestSuite,
   type SuiteRunStatusFilter,
+  type WebhookTestLatencyFilter,
   type WebhookTestMethodFilter,
   type WebhookTestStatusFilter,
 } from '../utils/webhookTests';
@@ -70,7 +71,9 @@ export function WebhookTestsView({
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<WebhookTestStatusFilter>('all');
   const [methodFilter, setMethodFilter] = useState<WebhookTestMethodFilter>('all');
+  const [latencyFilter, setLatencyFilter] = useState<WebhookTestLatencyFilter>('all');
   const [runStatusFilter, setRunStatusFilter] = useState<SuiteRunStatusFilter>('all');
+  const [runLatencyFilter, setRunLatencyFilter] = useState<WebhookTestLatencyFilter>('all');
 
   // Row completion flash state
   const [flashMap, setFlashMap] = useState<Record<string, { status: 'pass' | 'fail'; seq: number }>>({});
@@ -87,6 +90,7 @@ export function WebhookTestsView({
   useEffect(() => {
     setFlashMap({});
     setRunStatusFilter('all');
+    setRunLatencyFilter('all');
   }, [project?.id]);
 
   if (!project) {
@@ -106,8 +110,10 @@ export function WebhookTestsView({
     query: searchQuery,
     status: statusFilter,
     method: methodFilter,
+    latency: latencyFilter,
   });
-  const hasActiveFilters = searchQuery.trim() !== '' || statusFilter !== 'all' || methodFilter !== 'all';
+  const hasActiveFilters =
+    searchQuery.trim() !== '' || statusFilter !== 'all' || methodFilter !== 'all' || latencyFilter !== 'all';
 
   const evaluated = allTests.map(t => results[t.id]).filter(Boolean);
   const passedCount = evaluated.filter(r => r.passed).length;
@@ -118,7 +124,8 @@ export function WebhookTestsView({
     : 0;
 
   const projectRuns = runs.filter(r => r.projectId === project.id);
-  const filteredRuns = filterSuiteRuns(projectRuns, runStatusFilter);
+  const filteredRuns = filterSuiteRuns(projectRuns, runStatusFilter, runLatencyFilter);
+  const hasRunFilters = runStatusFilter !== 'all' || runLatencyFilter !== 'all';
   const runLatencySummary = buildSuiteRunLatencySeries(project.id, runs);
 
   const triggerRowFlash = (updates: Array<{ id: string; passed: boolean }>) => {
@@ -135,6 +142,7 @@ export function WebhookTestsView({
     setSearchQuery('');
     setStatusFilter('all');
     setMethodFilter('all');
+    setLatencyFilter('all');
   };
 
   const handleRunSingle = async (tc: WebhookTestCase) => {
@@ -222,7 +230,7 @@ export function WebhookTestsView({
     { value: 'pending', label: 'Pending', count: statusCounts.pending },
   ];
 
-  const filterKey = `${project.id}-${statusFilter}-${methodFilter}`;
+  const filterKey = `${project.id}-${statusFilter}-${methodFilter}-${latencyFilter}`;
 
   return (
     <div className="space-y-5">
@@ -442,6 +450,19 @@ export function WebhookTestsView({
                 <option value="POST">POST</option>
                 <option value="OPTIONS">OPTIONS</option>
               </select>
+
+              <select
+                value={latencyFilter}
+                onChange={e => setLatencyFilter(e.target.value as WebhookTestLatencyFilter)}
+                aria-label="Filter assertions by latency range"
+                data-testid="webhook-latency-filter"
+                className="input-base rounded-lg px-2.5 py-1.5 text-xs font-mono-tabular shrink-0"
+              >
+                <option value="all">All latency</option>
+                <option value="lt100">&lt;100ms</option>
+                <option value="lt500">&lt;500ms</option>
+                <option value="gte500">&ge;500ms</option>
+              </select>
             </div>
           </div>
         </div>
@@ -630,8 +651,20 @@ export function WebhookTestsView({
                   </button>
                 ))}
               </div>
+              <select
+                value={runLatencyFilter}
+                onChange={e => setRunLatencyFilter(e.target.value as WebhookTestLatencyFilter)}
+                aria-label="Filter suite runs by latency range"
+                data-testid="suite-runs-latency-filter"
+                className="input-base rounded-lg px-2 py-1 text-[11px] font-mono-tabular shrink-0"
+              >
+                <option value="all">All latency</option>
+                <option value="lt100">&lt;100ms</option>
+                <option value="lt500">&lt;500ms</option>
+                <option value="gte500">&ge;500ms</option>
+              </select>
               <span className="text-xs text-[var(--text-muted)] tabular-nums">
-                {runStatusFilter === 'all'
+                {!hasRunFilters
                   ? `${projectRuns.length} logged`
                   : `${filteredRuns.length} of ${projectRuns.length}`}
               </span>
@@ -671,8 +704,23 @@ export function WebhookTestsView({
                 </tbody>
               </table>
             ) : (
-              <div className="px-5 py-6 text-center text-xs text-[var(--text-muted)]">
-                No suite runs match the selected status filter.
+              <div className="px-5 py-6 text-center space-y-2">
+                <div className="text-xs text-[var(--text-muted)]">
+                  No suite runs match the selected filters.
+                </div>
+                {hasRunFilters && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRunStatusFilter('all');
+                      setRunLatencyFilter('all');
+                    }}
+                    className="btn-secondary rounded-lg px-2.5 py-1 text-[11px] font-medium inline-flex items-center gap-1"
+                  >
+                    <RotateCcw className="w-3 h-3" />
+                    Reset filters
+                  </button>
+                )}
               </div>
             )}
           </div>

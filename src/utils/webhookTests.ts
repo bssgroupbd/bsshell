@@ -269,6 +269,18 @@ export function buildSuiteRunLatencySeries(
 
 export type WebhookTestStatusFilter = 'all' | 'pass' | 'fail' | 'pending';
 export type WebhookTestMethodFilter = 'all' | 'GET' | 'POST' | 'OPTIONS';
+export type WebhookTestLatencyFilter = 'all' | 'lt100' | 'lt500' | 'gte500';
+
+export function matchesLatencyRange(
+  latencyMs: number | undefined,
+  range: WebhookTestLatencyFilter,
+): boolean {
+  if (range === 'all') return true;
+  if (typeof latencyMs !== 'number' || !Number.isFinite(latencyMs)) return false;
+  if (range === 'lt100') return latencyMs < 100;
+  if (range === 'lt500') return latencyMs < 500;
+  return latencyMs >= 500;
+}
 
 export interface WebhookTestStatusCounts {
   all: number;
@@ -309,10 +321,12 @@ export function filterWebhookTests(
     query: string;
     status: WebhookTestStatusFilter;
     method?: WebhookTestMethodFilter;
+    latency?: WebhookTestLatencyFilter;
   },
 ): WebhookTestCase[] {
   const needle = options.query.trim().toLowerCase();
   const methodFilter = options.method ?? 'all';
+  const latencyFilter = options.latency ?? 'all';
 
   return tests.filter(tc => {
     const res = results[tc.id];
@@ -323,6 +337,10 @@ export function filterWebhookTests(
     }
 
     if (methodFilter !== 'all' && tc.method !== methodFilter) {
+      return false;
+    }
+
+    if (!matchesLatencyRange(res?.latencyMs, latencyFilter)) {
       return false;
     }
 
@@ -350,9 +368,13 @@ export type SuiteRunStatusFilter = 'all' | 'pass' | 'fail';
 export function filterSuiteRuns(
   runs: import('../types').WebhookTestSuiteRun[],
   status: SuiteRunStatusFilter,
+  latency: WebhookTestLatencyFilter = 'all',
 ): import('../types').WebhookTestSuiteRun[] {
-  if (status === 'all') return runs;
-  if (status === 'pass') return runs.filter(r => r.failed === 0);
-  return runs.filter(r => r.failed > 0);
+  return runs.filter(r => {
+    if (status === 'pass' && r.failed !== 0) return false;
+    if (status === 'fail' && r.failed === 0) return false;
+    if (!matchesLatencyRange(r.avgLatencyMs, latency)) return false;
+    return true;
+  });
 }
 
