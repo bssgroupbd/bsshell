@@ -1,6 +1,17 @@
 import { useState } from 'react';
-import { Download, RotateCcw } from 'lucide-react';
-import type { Project, RequestRecord } from '../types';
+import { Download, FileJson, RotateCcw } from 'lucide-react';
+import type {
+  ErrorItem,
+  Project,
+  RequestRecord,
+  TerminalLog,
+  WebhookTestSuiteRun,
+} from '../types';
+import {
+  buildAuditExportFilename,
+  buildProjectAuditExport,
+  sanitizeRequestRecordForAudit,
+} from '../utils/auditExport';
 import { downloadTextFile, fmtDateTime } from '../utils/formatters';
 import {
   computeHistoryMethodCounts,
@@ -13,6 +24,10 @@ import { Modal } from './Modal';
 interface HistoryViewProps {
   history: RequestRecord[];
   projects: Project[];
+  activeProject: Project | null;
+  terminalLogs: TerminalLog[];
+  errors: ErrorItem[];
+  webhookTestRuns: WebhookTestSuiteRun[];
   searchFilter: string;
   onClear: () => void;
   onReplay: (record: RequestRecord) => Promise<void>;
@@ -34,7 +49,18 @@ const METHOD_TEXT_COLOR: Record<string, string> = {
   DELETE: 'var(--danger)',
 };
 
-export function HistoryView({ history, projects, searchFilter, onClear, onReplay, onToast }: HistoryViewProps) {
+export function HistoryView({
+  history,
+  projects,
+  activeProject,
+  terminalLogs,
+  errors,
+  webhookTestRuns,
+  searchFilter,
+  onClear,
+  onReplay,
+  onToast,
+}: HistoryViewProps) {
   const [projectFilter, setProjectFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
   const [methodFilter, setMethodFilter] = useState<HistoryMethodFilter>('ALL');
@@ -59,8 +85,29 @@ export function HistoryView({ history, projects, searchFilter, onClear, onReplay
     s >= 200 && s < 300 ? 'var(--success)' : s === 0 || s >= 500 ? 'var(--danger)' : 'var(--warning)';
 
   const handleExport = () => {
-    downloadTextFile('bssshell-request-history.json', JSON.stringify(history, null, 2), 'application/json');
-    onToast('Request history exported', 'success');
+    const sanitized = history.map(sanitizeRequestRecordForAudit);
+    downloadTextFile('bssshell-request-history.json', JSON.stringify(sanitized, null, 2), 'application/json');
+    onToast('Sanitized request history exported', 'success');
+  };
+
+  const handleExportProjectAudit = () => {
+    const targetProject =
+      projectFilter !== 'all'
+        ? projects.find(p => p.id === projectFilter) || activeProject
+        : activeProject;
+    const bundle = buildProjectAuditExport({
+      project: targetProject,
+      requestHistory: history,
+      terminalLogs,
+      errors,
+      webhookTestRuns,
+    });
+    const filename = buildAuditExportFilename(targetProject?.slug, bundle.exportedAt);
+    downloadTextFile(filename, JSON.stringify(bundle, null, 2), 'application/json');
+    onToast(
+      `Downloaded ${filename} (${bundle.summary.requestCount} requests, ${bundle.summary.auditLogCount} audit logs)`,
+      'success',
+    );
   };
 
   const handleResetFilters = () => {
@@ -82,14 +129,23 @@ export function HistoryView({ history, projects, searchFilter, onClear, onReplay
             Logged webhook and API tests with masked header inspection and one-click replay.
           </p>
         </div>
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            data-testid="export-project-audit-json"
+            onClick={handleExportProjectAudit}
+            className="btn-primary rounded-lg px-3 py-2 text-xs sm:text-sm font-medium inline-flex items-center gap-1.5 whitespace-nowrap"
+          >
+            <FileJson className="w-4 h-4" />
+            Export audit JSON
+          </button>
           <button
             type="button"
             onClick={handleExport}
             className="btn-secondary rounded-lg px-3 py-2 text-xs sm:text-sm font-medium inline-flex items-center gap-1.5 whitespace-nowrap"
           >
             <Download className="w-4 h-4" />
-            Export JSON
+            Export history
           </button>
           <button
             type="button"

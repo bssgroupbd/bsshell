@@ -1906,6 +1906,10 @@ export default function App() {
             <HistoryView
               history={state.requestHistory}
               projects={state.projects}
+              activeProject={activeProject}
+              terminalLogs={state.terminalLogs}
+              errors={state.errors}
+              webhookTestRuns={state.webhookTestRuns}
               searchFilter={searchQuery}
               onClear={() => {
                 setState(prev => ({ ...prev, requestHistory: [] }));
