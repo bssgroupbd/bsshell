@@ -42,6 +42,7 @@ export interface CloudflareAccountProfile {
   fallbackUrl: string;
   useFallback: boolean;
   token: string;
+  errorIngestToken?: string;
   persistToken: boolean;
 }
 

@@ -9,6 +9,7 @@ import {
   Plus,
   RotateCcw,
   ShieldAlert,
+  ShieldCheck,
   Star,
   Trash2,
 } from 'lucide-react';
@@ -60,10 +61,11 @@ export function CommandGatewayModal({
   const [simulateMode, setSimulateMode] = useState(settings.simulateMode);
   const [autoAlert, setAutoAlert] = useState(settings.autoAlert);
   const [showToken, setShowToken] = useState(false);
+  const [showErrorToken, setShowErrorToken] = useState(false);
 
   useEffect(() => {
     if (!open) return;
-    const cloned = accounts.map(a => ({ ...a }));
+    const cloned = accounts.map(a => ({ ...a, errorIngestToken: a.errorIngestToken || '' }));
     setDraftAccounts(cloned);
     const nextDefault = cloned.some(a => a.id === defaultAccountId) ? defaultAccountId : cloned[0]?.id || '';
     setDraftDefaultId(nextDefault);
@@ -73,6 +75,7 @@ export function CommandGatewayModal({
     setSimulateMode(settings.simulateMode);
     setAutoAlert(settings.autoAlert);
     setShowToken(false);
+    setShowErrorToken(false);
   }, [open, accounts, defaultAccountId, initialAccountId, settings.simulateMode, settings.autoAlert]);
 
   const selectedAccount = draftAccounts.find(a => a.id === selectedId) || draftAccounts[0] || null;
@@ -95,11 +98,13 @@ export function CommandGatewayModal({
       fallbackUrl: '',
       useFallback: false,
       token: '',
+      errorIngestToken: '',
       persistToken: false,
     };
     setDraftAccounts(prev => [...prev, newProfile]);
     setSelectedId(newId);
     setShowToken(false);
+    setShowErrorToken(false);
   };
 
   const handleDeleteSelected = () => {
@@ -114,6 +119,7 @@ export function CommandGatewayModal({
     setDraftDefaultId(nextDefault);
     setSelectedId(nextDefault);
     setShowToken(false);
+    setShowErrorToken(false);
     onToast(`Removed "${selectedAccount.label}" — save to apply`, 'info');
   };
 
@@ -154,6 +160,7 @@ export function CommandGatewayModal({
         fallbackUrl: trimmedFallback,
         useFallback: Boolean(acc.useFallback && trimmedFallback),
         token: acc.token.trim(),
+        errorIngestToken: (acc.errorIngestToken || '').trim(),
       };
     });
 
@@ -304,6 +311,7 @@ export function CommandGatewayModal({
                   onClick={() => {
                     setSelectedId(acc.id);
                     setShowToken(false);
+                    setShowErrorToken(false);
                   }}
                   className={`text-left rounded-lg border p-2.5 transition-colors min-w-0 ${
                     isSelected
@@ -328,12 +336,26 @@ export function CommandGatewayModal({
                     <span className="text-[var(--text-secondary)] tabular-nums">
                       {projCount} project{projCount === 1 ? '' : 's'}
                     </span>
-                    <span
-                      className="font-medium"
-                      style={{ color: acc.token.trim() ? 'var(--success)' : 'var(--text-muted)' }}
-                    >
-                      {acc.token.trim() ? 'Token set' : 'No token'}
-                    </span>
+                    {(() => {
+                      const hasCmd = Boolean(acc.token.trim());
+                      const hasErr = Boolean((acc.errorIngestToken || '').trim());
+                      const label =
+                        hasCmd && hasErr
+                          ? 'Both tokens set'
+                          : hasCmd
+                            ? 'Token set'
+                            : hasErr
+                              ? 'Error token set'
+                              : 'No token';
+                      return (
+                        <span
+                          className="font-medium whitespace-nowrap"
+                          style={{ color: hasCmd || hasErr ? 'var(--success)' : 'var(--text-muted)' }}
+                        >
+                          {label}
+                        </span>
+                      );
+                    })()}
                   </div>
                 </button>
               );
@@ -511,14 +533,64 @@ export function CommandGatewayModal({
                   {showToken ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
-              <label className="flex items-center gap-2 text-[11px] text-[var(--text-secondary)] cursor-pointer pt-0.5">
+
+              {/* Dedicated Error Ingest Token */}
+              <div className="space-y-1 pt-2 border-t border-[var(--border-subtle)]">
+                <div className="flex items-center justify-between gap-2">
+                  <label
+                    htmlFor="cmd-gw-error-token"
+                    className="text-xs font-medium text-[var(--text-secondary)] inline-flex items-center gap-1.5"
+                  >
+                    <ShieldCheck className="w-3.5 h-3.5 text-[var(--accent)]" />
+                    Error Ingest Token (optional — POST /errors)
+                  </label>
+                  {selectedAccount.errorIngestToken && (
+                    <button
+                      type="button"
+                      onClick={() => updateSelected({ errorIngestToken: '' })}
+                      className="text-[11px] text-[var(--text-muted)] hover:text-[var(--danger)] inline-flex items-center gap-1"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                      Clear
+                    </button>
+                  )}
+                </div>
+                <div className="relative">
+                  <input
+                    id="cmd-gw-error-token"
+                    data-testid="cmd-gw-error-token"
+                    type={showErrorToken ? 'text' : 'password'}
+                    autoComplete="off"
+                    spellCheck={false}
+                    value={selectedAccount.errorIngestToken || ''}
+                    onChange={e => updateSelected({ errorIngestToken: e.target.value })}
+                    placeholder="Paste dedicated ERROR_INGEST_TOKEN"
+                    className="input-base rounded-lg pl-3 pr-10 py-2 text-xs sm:text-sm font-mono-tabular w-full"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowErrorToken(v => !v)}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                    aria-label={showErrorToken ? 'Hide error ingest token' : 'Show error ingest token'}
+                  >
+                    {showErrorToken ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+                <p className="text-[11px] text-[var(--text-muted)] leading-relaxed">
+                  Keep this separate from COMMAND_TOKEN so mobile/frontend apps reporting to{' '}
+                  <span className="font-mono-tabular text-[var(--text-secondary)]">POST /errors</span> never gain
+                  command access. Never commit tokens to git or <span className="font-mono-tabular">VITE_*</span>.
+                </p>
+              </div>
+
+              <label className="flex items-center gap-2 text-[11px] text-[var(--text-secondary)] cursor-pointer pt-1">
                 <input
                   type="checkbox"
                   checked={selectedAccount.persistToken}
                   onChange={e => updateSelected({ persistToken: e.target.checked })}
                   className="w-3.5 h-3.5 accent-[var(--accent)]"
                 />
-                <span>Remember this account&apos;s token in localStorage (unchecked = session only)</span>
+                <span>Remember this account&apos;s tokens in localStorage (unchecked = session only)</span>
               </label>
             </div>
           </div>

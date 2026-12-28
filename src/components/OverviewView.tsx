@@ -31,6 +31,7 @@ import {
 import { AnimatedCounter } from './AnimatedCounter';
 import { HealthMatrixPanel } from './HealthMatrixPanel';
 import { LatencySparkline } from './LatencySparkline';
+import { OverviewLatencyChart } from './OverviewLatencyChart';
 import { Modal } from './Modal';
 
 interface OverviewViewProps {
@@ -118,6 +119,8 @@ export function OverviewView({
   });
 
   const activeMatrixProjects = accountScopedProjects.filter(p => !p.archived);
+  const accountScopedIds =
+    effectiveAccountFilter !== 'all' ? new Set(accountScopedProjects.map(p => p.id)) : undefined;
   const matrixSummary = summarizeHealthMatrix(activeMatrixProjects, matrixResults, matrixRunningKeys);
 
   const handleCopy = async (url: string) => {
@@ -258,6 +261,13 @@ export function OverviewView({
         onRunSweep={() => onRunHealthMatrix(activeMatrixProjects)}
         onClear={onClearHealthMatrix}
         onOpenProjectTests={onOpenProjectTests}
+      />
+
+      {/* Historical API Latency Chart */}
+      <OverviewLatencyChart
+        projects={accountScopedProjects}
+        requestHistory={requestHistory}
+        accountScopedIds={accountScopedIds}
       />
 
       {/* Filter Bar */}

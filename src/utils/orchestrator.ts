@@ -9,6 +9,7 @@ import type {
 export const DEFAULT_COMMAND_URL = 'https://api.bssgroupbd.com/command';
 export const COMMAND_TOKEN_SESSION_KEY = 'bssshell_command_token_session_v1';
 export const CF_ACCOUNT_TOKENS_SESSION_KEY = 'bssshell_cf_account_tokens_v1';
+export const CF_ERROR_INGEST_TOKENS_SESSION_KEY = 'bssshell_cf_error_ingest_tokens_v1';
 export const DEFAULT_CF_ACCOUNT_ID = 'cf_primary';
 
 export type OrchestratorAction = 'gh-issue' | 'gh-runs' | 'gh-dispatch' | 'alert' | 'diagnose';
@@ -520,6 +521,7 @@ export function createDefaultCloudflareAccount(
     fallbackUrl: String(legacy?.fallbackUrl || '').trim(),
     useFallback: Boolean(legacy?.useFallback && legacy?.fallbackUrl?.trim()),
     token: String(legacy?.token || '').trim(),
+    errorIngestToken: '',
     persistToken: Boolean(legacy?.persistToken),
   };
 }
@@ -532,6 +534,7 @@ export function ensureCloudflareAccounts(
   },
   sessionTokenMap: Record<string, string> = {},
   legacySessionToken = '',
+  sessionErrorIngestTokenMap: Record<string, string> = {},
 ): { accounts: CloudflareAccountProfile[]; defaultAccountId: string } {
   const rawList = Array.isArray(source.cloudflareAccounts) ? source.cloudflareAccounts : [];
   if (rawList.length === 0) {
@@ -542,6 +545,7 @@ export function ensureCloudflareAccounts(
           ? source.commandGateway.token
           : sessionTokenMap[DEFAULT_CF_ACCOUNT_ID] || legacySessionToken || '',
     });
+    fallbackProfile.errorIngestToken = String(sessionErrorIngestTokenMap[DEFAULT_CF_ACCOUNT_ID] || '').trim();
     return { accounts: [fallbackProfile], defaultAccountId: fallbackProfile.id };
   }
 
@@ -557,6 +561,10 @@ export function ensureCloudflareAccounts(
         persistToken && item.token
           ? String(item.token).trim()
           : String(sessionTokenMap[id] || (id === DEFAULT_CF_ACCOUNT_ID ? legacySessionToken : '') || '').trim();
+      const errorIngestToken =
+        persistToken && item.errorIngestToken
+          ? String(item.errorIngestToken).trim()
+          : String(sessionErrorIngestTokenMap[id] || '').trim();
       return {
         id,
         label: String(item.label || '').trim() || getUrlHost(gatewayUrl) || 'Cloudflare Account',
@@ -565,6 +573,7 @@ export function ensureCloudflareAccounts(
         fallbackUrl,
         useFallback: Boolean(item.useFallback && fallbackUrl),
         token,
+        errorIngestToken,
         persistToken,
       };
     })
@@ -651,8 +660,20 @@ export function extractAccountTokensForSession(accounts: CloudflareAccountProfil
   return map;
 }
 
+export function extractAccountErrorIngestTokensForSession(
+  accounts: CloudflareAccountProfile[],
+): Record<string, string> {
+  const map: Record<string, string> = {};
+  for (const acc of accounts) {
+    if (acc.errorIngestToken?.trim()) {
+      map[acc.id] = acc.errorIngestToken.trim();
+    }
+  }
+  return map;
+}
+
 export function stripNonPersistedAccountTokens(accounts: CloudflareAccountProfile[]): CloudflareAccountProfile[] {
-  return accounts.map(acc => (acc.persistToken ? acc : { ...acc, token: '' }));
+  return accounts.map(acc => (acc.persistToken ? acc : { ...acc, token: '', errorIngestToken: '' }));
 }
 
 export function filterProjectsByCloudflareAccount(

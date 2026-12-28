@@ -870,7 +870,11 @@ export function sanitizeBackup(state: WorkspaceState, stripSecrets: boolean): Wo
       clone.commandGateway.token = '';
     }
     if (Array.isArray(clone.cloudflareAccounts)) {
-      clone.cloudflareAccounts = clone.cloudflareAccounts.map(acc => ({ ...acc, token: '' }));
+      clone.cloudflareAccounts = clone.cloudflareAccounts.map(acc => ({
+        ...acc,
+        token: '',
+        errorIngestToken: '',
+      }));
     }
   }
   return clone;

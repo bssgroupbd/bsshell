@@ -6,6 +6,7 @@ import {
   CLOUDFLARE_SECRETS_CHECKLIST,
   deriveAiDiagnoseUrl,
   ensureCloudflareAccounts,
+  extractAccountErrorIngestTokensForSession,
   extractAccountTokensForSession,
   filterProjectsByCloudflareAccount,
   formatCommandErrorDiagnostic,
@@ -229,6 +230,7 @@ test('token stripping and sanitizeBackup protect all Cloudflare account secrets'
       fallbackUrl: '',
       useFallback: false,
       token: 'session-only-secret',
+      errorIngestToken: 'session-only-error-ingest',
       persistToken: false,
     },
     {
@@ -238,6 +240,7 @@ test('token stripping and sanitizeBackup protect all Cloudflare account secrets'
       fallbackUrl: '',
       useFallback: false,
       token: 'persisted-secret',
+      errorIngestToken: 'persisted-error-ingest',
       persistToken: true,
     },
   ];
@@ -245,13 +248,37 @@ test('token stripping and sanitizeBackup protect all Cloudflare account secrets'
   const sessionMap = extractAccountTokensForSession(state.cloudflareAccounts);
   assert.deepEqual(sessionMap, { cf_primary: 'session-only-secret', cf_saved: 'persisted-secret' });
 
+  const errorSessionMap = extractAccountErrorIngestTokensForSession(state.cloudflareAccounts);
+  assert.deepEqual(errorSessionMap, {
+    cf_primary: 'session-only-error-ingest',
+    cf_saved: 'persisted-error-ingest',
+  });
+
   const stripped = stripNonPersistedAccountTokens(state.cloudflareAccounts);
   assert.equal(stripped[0].token, '');
+  assert.equal(stripped[0].errorIngestToken, '');
   assert.equal(stripped[1].token, 'persisted-secret');
+  assert.equal(stripped[1].errorIngestToken, 'persisted-error-ingest');
+
+  const hydrated = ensureCloudflareAccounts(
+    {
+      cloudflareAccounts: stripped,
+      defaultCloudflareAccountId: 'cf_primary',
+      commandGateway: state.commandGateway,
+    },
+    { cf_primary: 'rehydrated-cmd' },
+    '',
+    { cf_primary: 'rehydrated-err' },
+  );
+  assert.equal(hydrated.accounts[0].token, 'rehydrated-cmd');
+  assert.equal(hydrated.accounts[0].errorIngestToken, 'rehydrated-err');
+  assert.equal(hydrated.accounts[1].errorIngestToken, 'persisted-error-ingest');
 
   const backupClean = sanitizeBackup(state, true);
   assert.equal(backupClean.cloudflareAccounts[0].token, '');
+  assert.equal(backupClean.cloudflareAccounts[0].errorIngestToken, '');
   assert.equal(backupClean.cloudflareAccounts[1].token, '');
+  assert.equal(backupClean.cloudflareAccounts[1].errorIngestToken, '');
 });
 
 test('CLOUDFLARE_SECRETS_CHECKLIST includes strict CORS, error ingest token, and fail-closed webhook toggle', () => {

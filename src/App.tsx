@@ -53,9 +53,11 @@ import {
 } from './utils/healthMatrix';
 import {
   CF_ACCOUNT_TOKENS_SESSION_KEY,
+  CF_ERROR_INGEST_TOKENS_SESSION_KEY,
   COMMAND_TOKEN_SESSION_KEY,
   deriveAiDiagnoseUrl,
   ensureCloudflareAccounts,
+  extractAccountErrorIngestTokensForSession,
   extractAccountTokensForSession,
   formatCommandErrorDiagnostic,
   formatOrchestratorTerminalOutput,
@@ -86,9 +88,9 @@ import { CommandGatewayModal } from './components/CommandGatewayModal';
 import { Modal } from './components/Modal';
 import { ToastContainer, type ToastMessage } from './components/ToastContainer';
 
-function readSessionAccountTokens(): Record<string, string> {
+function readSessionTokenMap(key: string): Record<string, string> {
   try {
-    const raw = sessionStorage.getItem(CF_ACCOUNT_TOKENS_SESSION_KEY);
+    const raw = sessionStorage.getItem(key);
     if (!raw) return {};
     const parsed = JSON.parse(raw) as unknown;
     if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
@@ -112,7 +114,8 @@ function loadWorkspace(): WorkspaceState {
   } catch {
     legacySessionToken = '';
   }
-  const sessionTokenMap = readSessionAccountTokens();
+  const sessionTokenMap = readSessionTokenMap(CF_ACCOUNT_TOKENS_SESSION_KEY);
+  const sessionErrorTokenMap = readSessionTokenMap(CF_ERROR_INGEST_TOKENS_SESSION_KEY);
 
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -121,6 +124,7 @@ function loadWorkspace(): WorkspaceState {
         def,
         sessionTokenMap,
         legacySessionToken,
+        sessionErrorTokenMap,
       );
       const defaultAcc = accounts.find(a => a.id === defaultAccountId) || accounts[0];
       return {
@@ -146,6 +150,7 @@ function loadWorkspace(): WorkspaceState {
       },
       sessionTokenMap,
       legacySessionToken,
+      sessionErrorTokenMap,
     );
     const defaultAcc = accounts.find(a => a.id === defaultAccountId) || accounts[0];
     const mergedGateway: CommandGatewaySettings = {
@@ -226,6 +231,12 @@ export default function App() {
         sessionStorage.setItem(CF_ACCOUNT_TOKENS_SESSION_KEY, JSON.stringify(tokenMap));
       } else {
         sessionStorage.removeItem(CF_ACCOUNT_TOKENS_SESSION_KEY);
+      }
+      const errorTokenMap = extractAccountErrorIngestTokensForSession(state.cloudflareAccounts);
+      if (Object.keys(errorTokenMap).length > 0) {
+        sessionStorage.setItem(CF_ERROR_INGEST_TOKENS_SESSION_KEY, JSON.stringify(errorTokenMap));
+      } else {
+        sessionStorage.removeItem(CF_ERROR_INGEST_TOKENS_SESSION_KEY);
       }
       const defaultAcc =
         state.cloudflareAccounts.find(a => a.id === state.defaultCloudflareAccountId) || state.cloudflareAccounts[0];
